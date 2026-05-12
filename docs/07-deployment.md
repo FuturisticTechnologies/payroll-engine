@@ -10,6 +10,27 @@
 | **staging** | Pre-prod, HMRC **test** API | Kubernetes (isolated namespace) |
 | **production** | Live | Kubernetes, multi-AZ |
 
+### 1.1 Promotion flow and approval gates
+
+```text
+feature branch -> PR -> main -> dev -> staging -> production
+```
+
+| Gate | Moves code from -> to | Requirement | Current state |
+|---|---|---|---|
+| G1 PR checks | feature -> `main` | `ci-backend`, `ci-frontend` and `ci-security` pass; review before merge | CI workflows exist; branch protection to be confirmed in GitHub settings |
+| G2 Auto-deploy | `main` -> dev | Runs on merge; migrations applied at container start | Target; deploy workflow not yet in `.github/workflows/` |
+| G3 Staging | dev -> staging | Smoke tests pass against `/api/v1/health`; HMRC **test** credentials only | Target |
+| G4 Production | staging -> production | Manual approval in the release workflow; production migration `Job` approved separately (Section 6) | Target |
+
+Rules:
+
+- Nothing is deployed to production from a branch other than `main`.
+- Each promotion deploys the same image digest that passed the previous
+  environment. Images are not rebuilt per environment.
+- Staging uses HMRC test endpoints only. No live HMRC credentials exist outside
+  production.
+
 ## 2. Local — Docker Compose
 
 One command:
@@ -81,23 +102,36 @@ See [`../backend/.env.example`](../backend/.env.example) and the root
 
 | Signal | Tool |
 |---|---|
-| Logs | JSON stdout → collector → Loki/ELK |
+| Logs | Structured JSON to stdout in non-development environments (`structlog` JSONRenderer, `app/core/logging.py`) → collector → Loki/ELK. Each response carries `X-Request-ID` for correlation. |
 | Metrics | Prometheus `/metrics` (M12) |
 | Traces | OpenTelemetry OTLP → Tempo/Jaeger (M12) |
 | Errors | Sentry (M11) |
 | Uptime | External synthetic checks on `/api/v1/health` |
+| Alerts | Planned for M12: 5xx rate, p95 latency, health-check failure, failed migration Job, and ledger verification failure (`app/core/ledger_verify.py`) |
+
+Development uses human-readable console output instead of JSON.
 
 ## 8. Backup and recovery
 
-- **Postgres**: daily base backup + continuous WAL shipping. 30-day
-  point-in-time recovery window.
-- **Object storage** (payslips, RTI envelopes): versioned bucket.
-- **DR drill**: quarterly restore from backup into a scratch environment.
+Targets: **RTO 1 hour**, **RPO 15 minutes**.
+
+- **Postgres**: daily base backup + continuous WAL archiving. WAL must ship at
+  least every 15 minutes (for example `archive_timeout` ≤ 15 min) or the RPO is
+  breached. 30-day point-in-time recovery window.
+- **Restore procedure**: restore the latest base backup, replay WAL to the latest
+  archived point, confirm the schema with `alembic current` (expect head), then
+  pass `/api/v1/health` and a read smoke test. The whole procedure must finish
+  within 1 hour.
+- **Object storage** (payslips, RTI envelopes): versioned bucket; its recovery
+  point follows the same 15-minute target.
+- **DR drill**: quarterly restore into a scratch environment. Record the elapsed
+  time against the 1-hour RTO and the newest recovered transaction against the
+  15-minute RPO.
 
 ## 9. Rollout and rollback
 
 - Blue/green or canary deploys with automated rollback on
-  error-budget burn (M12).
+  error-budget burn. This is the target strategy and is not built until M12.
 - Feature flags for risky logic changes (M10).
 - Database migrations are designed to support rolling back application
   code without rolling back the schema.
