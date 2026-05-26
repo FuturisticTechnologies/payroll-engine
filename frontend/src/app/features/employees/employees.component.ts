@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 
 import { ApiService, CatalogItem, Employee } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -11,6 +11,15 @@ import {
 } from '../../shared/states';
 import { CatalogLabelPipe, UkDatePipe } from '../../shared/pipes';
 import { EmployeeFormComponent } from './employee-form.component';
+import {
+  LOAD_PAGE_SIZE,
+  SortDirection,
+  SortKey,
+  VIEW_PAGE_SIZE,
+  filterEmployees,
+  mergeEmployees,
+  sortEmployees,
+} from './employee-list';
 
 @Component({
   selector: 'pf-employees',
@@ -228,12 +237,59 @@ export class EmployeesComponent implements OnInit {
     this.notice.set(`${employee.first_name} ${employee.last_name} was added.`);
   }
 
+  onSearch(value: string): void {
+    this.search.set(value);
+    this.page.set(1);
+  }
+
+  onStatus(value: string): void {
+    this.status.set(value);
+    this.page.set(1);
+  }
+
+  clearFilters(): void {
+    this.search.set('');
+    this.status.set('');
+    this.page.set(1);
+  }
+
+  sortBy(key: SortKey): void {
+    if (this.sortKey() === key) {
+      this.sortDirection.update((direction) => (direction === 'asc' ? 'desc' : 'asc'));
+    } else {
+      this.sortKey.set(key);
+      this.sortDirection.set('asc');
+    }
+    this.page.set(1);
+  }
+
+  ariaSort(key: SortKey): 'ascending' | 'descending' | 'none' {
+    if (this.sortKey() !== key) {
+      return 'none';
+    }
+    return this.sortDirection() === 'asc' ? 'ascending' : 'descending';
+  }
+
+  sortIndicator(key: SortKey): string {
+    if (this.sortKey() !== key) {
+      return '';
+    }
+    return this.sortDirection() === 'asc' ? '▲' : '▼';
+  }
+
+  goToPage(page: number): void {
+    this.page.set(Math.min(Math.max(1, page), this.totalPages()));
+  }
+
   load(): void {
     this.loading.set(true);
     this.error.set(null);
-    this.api.listEmployees().subscribe({
+    this.loadMoreError.set(null);
+    this.api.listEmployees(LOAD_PAGE_SIZE, 0).subscribe({
       next: (list) => {
         this.employees.set(list);
+        this.serverCount = list.length;
+        this.hasMore.set(list.length === LOAD_PAGE_SIZE);
         this.loading.set(false);
       },
       error: (err) => {
