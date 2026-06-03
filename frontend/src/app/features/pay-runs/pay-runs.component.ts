@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnInit, inject, signal } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import {
@@ -12,6 +12,7 @@ import {
 } from '../../core/services/api.service';
 import { toErrorMessage } from '../../core/errors/api-error';
 import { AuthService } from '../../core/services/auth.service';
+import { FieldErrorComponent, fieldHasError, focusFirstInvalid } from '../../shared/forms';
 import { CatalogLabelPipe, UkCurrencyPipe, UkDatePipe } from '../../shared/pipes';
 
 type AdjustmentForm = FormGroup<{
@@ -27,7 +28,14 @@ type AdjustmentForm = FormGroup<{
 @Component({
   selector: 'pf-pay-runs',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, UkCurrencyPipe, UkDatePipe, CatalogLabelPipe],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    UkCurrencyPipe,
+    UkDatePipe,
+    CatalogLabelPipe,
+    FieldErrorComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="pf-page">
@@ -151,10 +159,16 @@ type AdjustmentForm = FormGroup<{
           </div>
 
           @if (error()) {
-            <p class="pf-error">{{ error() }}</p>
+            <p class="pf-error" role="alert">{{ error() }}</p>
           }
 
-          <button type="submit" [disabled]="form.invalid || saving()">
+          @if (successMessage()) {
+            <p class="pf-success">{{ successMessage() }}</p>
+          }
+
+          <div class="pf-sr-only" role="status" aria-live="polite">{{ announcement() }}</div>
+
+          <button type="submit" [disabled]="saving()">
             {{ saving() ? 'Calculating...' : 'Calculate run' }}
           </button>
         </form>
@@ -342,6 +356,18 @@ type AdjustmentForm = FormGroup<{
       .pf-error {
         color: var(--pf-color-danger);
         margin: 0;
+      }
+
+      .pf-success {
+        color: #08745f;
+        margin: 0;
+      }
+
+      .pf-field {
+        display: grid;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--pf-color-ink-muted);
       }
 
       .pf-grid {
@@ -593,6 +619,8 @@ type AdjustmentForm = FormGroup<{
 export class PayRunsComponent implements OnInit {
   private readonly api = inject(ApiService);
   protected readonly auth = inject(AuthService);
+  private readonly host = inject(ElementRef<HTMLElement>);
+  protected readonly invalid = fieldHasError;
 
   readonly employees = signal<Employee[]>([]);
   readonly payRuns = signal<PayRunSummary[]>([]);
@@ -692,6 +720,11 @@ export class PayRunsComponent implements OnInit {
 
   createRun(): void {
     if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.error.set(null);
+      this.successMessage.set(null);
+      this.announcement.set('Pay run not calculated. Please correct the highlighted fields.');
+      setTimeout(() => focusFirstInvalid(this.host.nativeElement));
       return;
     }
     const raw = this.form.getRawValue();
@@ -716,14 +749,20 @@ export class PayRunsComponent implements OnInit {
     };
     this.saving.set(true);
     this.error.set(null);
+    this.successMessage.set(null);
+    this.announcement.set('Calculating pay run…');
     this.api.createPayRun(payload, `ui-pay-run-${crypto.randomUUID()}`).subscribe({
       next: (run) => {
         this.selectedRun.set(run);
         this.saving.set(false);
+        this.successMessage.set('Pay run calculated.');
+        this.announcement.set('Pay run calculated successfully.');
         this.loadRuns();
       },
       error: (err) => {
-        this.error.set(toErrorMessage(err, 'Could not calculate pay run'));
+        const message = toErrorMessage(err, 'Could not calculate pay run');
+        this.error.set(message);
+        this.announcement.set(`Pay run failed. ${message}`);
         this.saving.set(false);
       },
     });
