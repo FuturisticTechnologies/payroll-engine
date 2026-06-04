@@ -1,16 +1,17 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { safeReturnUrl } from '../../core/auth/return-url';
 import { AuthService } from '../../core/services/auth.service';
+import { FieldErrorComponent, fieldHasError, focusFirstInvalid } from '../../shared/forms';
 
 @Component({
   selector: 'pf-login',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FieldErrorComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="pf-login">
@@ -25,10 +26,24 @@ import { AuthService } from '../../core/services/auth.service';
         }
 
         <form [formGroup]="form" (ngSubmit)="submit()">
-          <label>
-            Email
-            <input type="email" formControlName="email" autocomplete="username" autofocus />
-          </label>
+          <p class="pf-muted pf-hint">Fields marked <span class="pf-required" aria-hidden="true">*</span> are required.</p>
+
+          <div class="pf-field">
+            <label for="login-email">
+              <span>Email <span class="pf-required" aria-hidden="true">*</span></span>
+            </label>
+            <input
+              id="login-email"
+              type="email"
+              formControlName="email"
+              autocomplete="username"
+              autofocus
+              [attr.aria-invalid]="invalid(form.controls.email) ? 'true' : null"
+              [attr.aria-describedby]="invalid(form.controls.email) ? 'login-email-error' : null"
+              aria-required="true"
+            />
+            <pf-field-error errorId="login-email-error" label="Email" [control]="form.controls.email" />
+          </div>
 
           <label>
             Password
@@ -148,6 +163,10 @@ export class LoginComponent {
 
   submit(): void {
     if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.announcement.set('Sign in not submitted. Please correct the highlighted fields.');
+      // Wait for the error state to render, then move focus to the first problem field.
+      setTimeout(() => focusFirstInvalid(this.host.nativeElement));
       return;
     }
     this.loading.set(true);

@@ -50,6 +50,7 @@ type AdjustmentForm = FormGroup<{
         @if (auth.can('payroll:run')) {
         <form class="pf-panel pf-form" [formGroup]="form" (ngSubmit)="createRun()">
           <h2>Create pay run</h2>
+          <p class="pf-muted">Fields marked <span class="pf-required" aria-hidden="true">*</span> are required.</p>
           <div class="pf-form__grid">
             <label>
               Tax year
@@ -66,19 +67,41 @@ type AdjustmentForm = FormGroup<{
                   <option [value]="frequency.code">{{ frequency.label }}</option>
                 }
               </select>
-            </label>
-            <label>
-              Period start
-              <input type="date" formControlName="period_start" />
-            </label>
-            <label>
-              Period end
-              <input type="date" formControlName="period_end" />
-            </label>
-            <label>
-              Payment date
-              <input type="date" formControlName="payment_date" />
-            </label>
+              <pf-field-error errorId="pr-pay_frequency-error" label="Frequency" [control]="form.controls.pay_frequency" />
+            </div>
+            <div class="pf-field">
+              <label for="pr-period_start">Period start <span class="pf-required" aria-hidden="true">*</span></label>
+              <input
+                id="pr-period_start"
+                type="date" formControlName="period_start"
+                aria-required="true"
+                [attr.aria-invalid]="invalid(form.controls.period_start) ? 'true' : null"
+                [attr.aria-describedby]="invalid(form.controls.period_start) ? 'pr-period_start-error' : null"
+              />
+              <pf-field-error errorId="pr-period_start-error" label="Period start" [control]="form.controls.period_start" />
+            </div>
+            <div class="pf-field">
+              <label for="pr-period_end">Period end <span class="pf-required" aria-hidden="true">*</span></label>
+              <input
+                id="pr-period_end"
+                type="date" formControlName="period_end"
+                aria-required="true"
+                [attr.aria-invalid]="invalid(form.controls.period_end) ? 'true' : null"
+                [attr.aria-describedby]="invalid(form.controls.period_end) ? 'pr-period_end-error' : null"
+              />
+              <pf-field-error errorId="pr-period_end-error" label="Period end" [control]="form.controls.period_end" />
+            </div>
+            <div class="pf-field">
+              <label for="pr-payment_date">Payment date <span class="pf-required" aria-hidden="true">*</span></label>
+              <input
+                id="pr-payment_date"
+                type="date" formControlName="payment_date"
+                aria-required="true"
+                [attr.aria-invalid]="invalid(form.controls.payment_date) ? 'true' : null"
+                [attr.aria-describedby]="invalid(form.controls.payment_date) ? 'pr-payment_date-error' : null"
+              />
+              <pf-field-error errorId="pr-payment_date-error" label="Payment date" [control]="form.controls.payment_date" />
+            </div>
             <label class="pf-form__wide">
               Employee scope
               <select formControlName="employee_id">
@@ -106,9 +129,15 @@ type AdjustmentForm = FormGroup<{
 
             @for (adjustment of adjustments.controls; track $index) {
               <div class="pf-adjustment-row" [formGroupName]="$index">
-                <label>
-                  Employee
-                  <select formControlName="employee_id">
+                <div class="pf-field">
+                  <label [for]="'pr-adj-' + $index + '-employee_id'">Employee <span class="pf-required" aria-hidden="true">*</span></label>
+                  <select
+                    [id]="'pr-adj-' + $index + '-employee_id'"
+                    formControlName="employee_id"
+                    aria-required="true"
+                    [attr.aria-invalid]="invalid(adjustment.controls.employee_id) ? 'true' : null"
+                    [attr.aria-describedby]="invalid(adjustment.controls.employee_id) ? 'pr-adj-' + $index + '-employee_id' + '-error' : null"
+                  >
                     <option value="">Select employee</option>
                     @for (employee of employees(); track employee.id) {
                       <option [value]="employee.id">
@@ -125,18 +154,39 @@ type AdjustmentForm = FormGroup<{
                     }
                   </select>
                 </label>
-                <label>
-                  Code
-                  <input type="text" formControlName="code" placeholder="BONUS" />
-                </label>
-                <label>
-                  Description
-                  <input type="text" formControlName="description" placeholder="Monthly bonus" />
-                </label>
-                <label>
-                  Amount
-                  <input type="number" min="0.01" step="0.01" formControlName="amount" />
-                </label>
+                <div class="pf-field">
+                  <label [for]="'pr-adj-' + $index + '-code'">Code <span class="pf-required" aria-hidden="true">*</span></label>
+                  <input
+                    [id]="'pr-adj-' + $index + '-code'"
+                    type="text" formControlName="code" placeholder="BONUS"
+                    aria-required="true"
+                    [attr.aria-invalid]="invalid(adjustment.controls.code) ? 'true' : null"
+                    [attr.aria-describedby]="invalid(adjustment.controls.code) ? 'pr-adj-' + $index + '-code' + '-error' : null"
+                  />
+                  <pf-field-error [errorId]="'pr-adj-' + $index + '-code' + '-error'" label="Code" [control]="adjustment.controls.code" />
+                </div>
+                <div class="pf-field">
+                  <label [for]="'pr-adj-' + $index + '-description'">Description <span class="pf-required" aria-hidden="true">*</span></label>
+                  <input
+                    [id]="'pr-adj-' + $index + '-description'"
+                    type="text" formControlName="description" placeholder="Monthly bonus"
+                    aria-required="true"
+                    [attr.aria-invalid]="invalid(adjustment.controls.description) ? 'true' : null"
+                    [attr.aria-describedby]="invalid(adjustment.controls.description) ? 'pr-adj-' + $index + '-description' + '-error' : null"
+                  />
+                  <pf-field-error [errorId]="'pr-adj-' + $index + '-description' + '-error'" label="Description" [control]="adjustment.controls.description" />
+                </div>
+                <div class="pf-field">
+                  <label [for]="'pr-adj-' + $index + '-amount'">Amount <span class="pf-required" aria-hidden="true">*</span></label>
+                  <input
+                    [id]="'pr-adj-' + $index + '-amount'"
+                    type="number" min="0.01" step="0.01" formControlName="amount"
+                    aria-required="true"
+                    [attr.aria-invalid]="invalid(adjustment.controls.amount) ? 'true' : null"
+                    [attr.aria-describedby]="invalid(adjustment.controls.amount) ? 'pr-adj-' + $index + '-amount' + '-error' : null"
+                  />
+                  <pf-field-error [errorId]="'pr-adj-' + $index + '-amount' + '-error'" label="Amount" [control]="adjustment.controls.amount" />
+                </div>
                 <div class="pf-adjustment-row__flags">
                   <label class="pf-check">
                     <input type="checkbox" formControlName="taxable" />
