@@ -45,16 +45,29 @@ import { FieldErrorComponent, fieldHasError, focusFirstInvalid } from '../../sha
             <pf-field-error errorId="login-email-error" label="Email" [control]="form.controls.email" />
           </div>
 
-          <label>
-            Password
-            <input type="password" formControlName="password" autocomplete="current-password" />
-          </label>
+          <div class="pf-field">
+            <label for="login-password">
+              <span>Password <span class="pf-required" aria-hidden="true">*</span></span>
+            </label>
+            <input
+              id="login-password"
+              type="password"
+              formControlName="password"
+              autocomplete="current-password"
+              [attr.aria-invalid]="invalid(form.controls.password) ? 'true' : null"
+              [attr.aria-describedby]="invalid(form.controls.password) ? 'login-password-error' : null"
+              aria-required="true"
+            />
+            <pf-field-error errorId="login-password-error" label="Password" [control]="form.controls.password" />
+          </div>
 
           @if (error()) {
             <p class="pf-error" role="alert">{{ error() }}</p>
           }
 
-          <button type="submit" [disabled]="form.invalid || loading()">
+          <div class="pf-sr-only" role="status" aria-live="polite">{{ announcement() }}</div>
+
+          <button type="submit" [disabled]="loading()">
             {{ loading() ? 'Signing in...' : 'Sign in' }}
           </button>
         </form>
@@ -90,6 +103,16 @@ import { FieldErrorComponent, fieldHasError, focusFirstInvalid } from '../../sha
       form {
         display: grid;
         gap: 14px;
+      }
+
+      .pf-field {
+        display: grid;
+        gap: 6px;
+      }
+
+      .pf-hint {
+        margin: 0;
+        font-size: 12px;
       }
 
       label {
@@ -144,12 +167,16 @@ export class LoginComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly host = inject(ElementRef<HTMLElement>);
+  protected readonly invalid = fieldHasError;
 
   // Captured once so the notice survives while the user types; cleared on successful sign-in.
   readonly sessionExpired = signal(this.auth.sessionExpired());
 
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
+  /** Screen-reader-only status text for submission results. */
+  readonly announcement = signal('');
   readonly form = new FormGroup({
     email: new FormControl('', {
       nonNullable: true,
@@ -171,6 +198,7 @@ export class LoginComponent {
     }
     this.loading.set(true);
     this.error.set(null);
+    this.announcement.set('Signing in…');
     this.auth.login(this.form.getRawValue()).subscribe({
       next: () => {
         this.loading.set(false);
@@ -181,6 +209,7 @@ export class LoginComponent {
       error: (err: unknown) => {
         this.loading.set(false);
         this.error.set(signInErrorMessage(err));
+        this.announcement.set('Sign in failed.');
       },
     });
   }

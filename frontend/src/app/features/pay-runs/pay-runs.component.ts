@@ -52,17 +52,37 @@ type AdjustmentForm = FormGroup<{
           <h2>Create pay run</h2>
           <p class="pf-muted">Fields marked <span class="pf-required" aria-hidden="true">*</span> are required.</p>
           <div class="pf-form__grid">
-            <label>
-              Tax year
-              <input type="number" formControlName="tax_year" />
-            </label>
-            <label>
-              Period
-              <input type="number" formControlName="period_number" />
-            </label>
-            <label>
-              Frequency
-              <select formControlName="pay_frequency">
+            <div class="pf-field">
+              <label for="pr-tax_year">Tax year <span class="pf-required" aria-hidden="true">*</span></label>
+              <input
+                id="pr-tax_year"
+                type="number" formControlName="tax_year"
+                aria-required="true"
+                [attr.aria-invalid]="invalid(form.controls.tax_year) ? 'true' : null"
+                [attr.aria-describedby]="invalid(form.controls.tax_year) ? 'pr-tax_year-error' : null"
+              />
+              <pf-field-error errorId="pr-tax_year-error" label="Tax year" [control]="form.controls.tax_year" />
+            </div>
+            <div class="pf-field">
+              <label for="pr-period_number">Period <span class="pf-required" aria-hidden="true">*</span></label>
+              <input
+                id="pr-period_number"
+                type="number" formControlName="period_number"
+                aria-required="true"
+                [attr.aria-invalid]="invalid(form.controls.period_number) ? 'true' : null"
+                [attr.aria-describedby]="invalid(form.controls.period_number) ? 'pr-period_number-error' : null"
+              />
+              <pf-field-error errorId="pr-period_number-error" label="Period" [control]="form.controls.period_number" />
+            </div>
+            <div class="pf-field">
+              <label for="pr-pay_frequency">Frequency <span class="pf-required" aria-hidden="true">*</span></label>
+              <select
+                id="pr-pay_frequency"
+                formControlName="pay_frequency"
+                aria-required="true"
+                [attr.aria-invalid]="invalid(form.controls.pay_frequency) ? 'true' : null"
+                [attr.aria-describedby]="invalid(form.controls.pay_frequency) ? 'pr-pay_frequency-error' : null"
+              >
                 @for (frequency of payFrequencies(); track frequency.code) {
                   <option [value]="frequency.code">{{ frequency.label }}</option>
                 }
@@ -145,7 +165,8 @@ type AdjustmentForm = FormGroup<{
                       </option>
                     }
                   </select>
-                </label>
+                  <pf-field-error [errorId]="'pr-adj-' + $index + '-employee_id' + '-error'" label="Employee" [control]="adjustment.controls.employee_id" />
+                </div>
                 <label>
                   Type
                   <select formControlName="item_type">
@@ -679,6 +700,9 @@ export class PayRunsComponent implements OnInit {
   readonly loadingRunId = signal<string | null>(null);
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
+  readonly successMessage = signal<string | null>(null);
+  /** Screen-reader-only status text for submission results. */
+  readonly announcement = signal('');
   // SNOV-340: option lists come from the framework catalog, not from this file.
   readonly payFrequencies = signal<CatalogItem[]>([]);
   readonly adjustmentItemTypes = signal<CatalogItem[]>([]);
