@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, signal, inject } from '@ang
 import { CommonModule } from '@angular/common';
 
 import { ApiService, HealthStatus } from '../../core/services/api.service';
+import { toErrorMessage } from '../../core/errors/api-error';
 
 @Component({
   selector: 'pf-health',

@@ -8,6 +8,7 @@ import {
   PayrollFramework,
   Tenant,
 } from '../../core/services/api.service';
+import { toErrorMessage } from '../../core/errors/api-error';
 
 @Component({
   selector: 'pf-dashboard',
@@ -32,7 +33,7 @@ import {
             <p class="pf-card__headline">#{{ m.milestone }} - {{ m.title }}</p>
             <p class="pf-muted">{{ m.period }} - {{ m.status }}</p>
           } @else if (error()) {
-            <p class="pf-error">Could not reach backend: {{ error() }}</p>
+            <p class="pf-error">{{ error() }}</p>
           } @else {
             <p class="pf-muted">Loading...</p>
           }
@@ -160,7 +161,7 @@ export class DashboardComponent implements OnInit {
 
     this.api.listPayRuns().subscribe({
       next: (runs) => this.payRuns.set(runs),
-      error: (err) => this.error.set(err?.message ?? 'Unknown payroll error'),
+      error: (err) => this.error.set(toErrorMessage(err, 'Could not load payroll runs')),
     });
   }
 }
