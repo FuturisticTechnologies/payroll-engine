@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
+import { apiErrorMessage } from '../../core/errors/api-error';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
@@ -137,7 +138,12 @@ export class LoginComponent {
       },
       error: () => {
         this.loading.set(false);
-        this.error.set('Sign in failed. Check the admin credentials.');
+        this.error.set(
+          apiErrorMessage(err, 'Sign in failed. Please try again.', {
+            401: 'Sign in failed. Check the admin credentials.',
+            403: 'Sign in failed. This account cannot sign in.',
+          }),
+        );
       },
     });
   }

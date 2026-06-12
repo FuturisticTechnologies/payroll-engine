@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
+import { apiErrorMessage } from '../../core/errors/api-error';
 import {
   ApiService,
   CatalogItem,
@@ -641,7 +642,7 @@ export class PayRunsComponent implements OnInit {
         this.payFrequencies.set(framework.pay_frequencies);
         this.adjustmentItemTypes.set(framework.adjustment_item_types);
       },
-      error: (err) => this.error.set(err?.message ?? 'Unable to load the payroll framework'),
+      error: (err) => this.error.set(apiErrorMessage(err, 'Unable to load the payroll framework')),
     });
   }
 
@@ -741,7 +742,7 @@ export class PayRunsComponent implements OnInit {
         this.loadingRunId.set(null);
       },
       error: (err) => {
-        this.error.set(err?.error?.detail ?? err?.message ?? 'Could not load pay run evidence');
+        this.error.set(apiErrorMessage(err, 'Could not load pay run evidence'));
         this.loadingRunId.set(null);
       },
     });
@@ -767,7 +768,7 @@ export class PayRunsComponent implements OnInit {
   private loadEmployees(): void {
     this.api.listEmployees().subscribe({
       next: (employees) => this.employees.set(employees),
-      error: (err) => this.error.set(err?.message ?? 'Could not load employees'),
+      error: (err) => this.error.set(apiErrorMessage(err, 'Could not load employees')),
     });
   }
 }

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
+import { apiErrorMessage } from '../../core/errors/api-error';
 import { ApiService, HealthStatus } from '../../core/services/api.service';
 
 @Component({
@@ -95,7 +96,7 @@ export class HealthComponent implements OnInit {
   ngOnInit(): void {
     this.api.health().subscribe({
       next: (s) => this.status.set(s),
-      error: (err) => this.error.set(err?.message ?? 'Unknown error'),
+      error: (err) => this.error.set(apiErrorMessage(err, 'The health check failed')),
     });
   }
 }
