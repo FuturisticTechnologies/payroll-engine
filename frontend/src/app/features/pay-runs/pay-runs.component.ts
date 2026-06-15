@@ -716,7 +716,7 @@ export class PayRunsComponent implements OnInit {
         this.loadRuns();
       },
       error: (err) => {
-        this.error.set(err?.error?.detail ?? err?.message ?? 'Could not calculate pay run');
+        this.error.set(apiErrorMessage(err, 'Could not calculate pay run'));
         this.saving.set(false);
       },
     });
@@ -759,7 +759,7 @@ export class PayRunsComponent implements OnInit {
         }
       },
       error: (err) => {
-        this.error.set(err?.message ?? 'Could not load payroll runs');
+        this.error.set(apiErrorMessage(err, 'Could not load payroll runs'));
         this.loading.set(false);
       },
     });
