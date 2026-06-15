@@ -287,7 +287,7 @@ export class FrameworkComponent implements OnInit {
   ngOnInit(): void {
     this.api.listTenants().subscribe({
       next: (tenants) => this.tenants.set(tenants),
-      error: (err) => this.error.set(err?.message ?? 'Unknown tenant error'),
+      error: (err) => this.error.set(apiErrorMessage(err, 'Could not load tenants')),
     });
 
     this.api.framework().subscribe({

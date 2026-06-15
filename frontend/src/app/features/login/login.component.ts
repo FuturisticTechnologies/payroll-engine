@@ -136,7 +136,7 @@ export class LoginComponent {
         this.loading.set(false);
         void this.router.navigateByUrl('/framework');
       },
-      error: () => {
+      error: (err) => {
         this.loading.set(false);
         this.error.set(
           apiErrorMessage(err, 'Sign in failed. Please try again.', {
