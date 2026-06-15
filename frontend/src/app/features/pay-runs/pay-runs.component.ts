@@ -742,7 +742,7 @@ export class PayRunsComponent implements OnInit {
         this.loadingRunId.set(null);
       },
       error: (err) => {
-        this.error.set(err?.error?.detail ?? err?.message ?? 'Could not load pay run evidence');
+        this.error.set(toErrorMessage(err, 'Could not load pay run evidence'));
         this.loadingRunId.set(null);
       },
     });
@@ -759,7 +759,7 @@ export class PayRunsComponent implements OnInit {
         }
       },
       error: (err) => {
-        this.error.set(err?.message ?? 'Could not load payroll runs');
+        this.error.set(toErrorMessage(err, 'Could not load payroll runs'));
         this.loading.set(false);
       },
     });

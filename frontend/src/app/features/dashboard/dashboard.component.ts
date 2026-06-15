@@ -146,17 +146,17 @@ export class DashboardComponent implements OnInit {
   ngOnInit(): void {
     this.api.milestone().subscribe({
       next: (m) => this.milestone.set(m),
-      error: (err) => this.error.set(err?.message ?? 'Unknown milestone error'),
+      error: (err) => this.error.set(toErrorMessage(err, 'Could not load milestone information')),
     });
 
     this.api.listTenants().subscribe({
       next: (tenants) => this.tenants.set(tenants),
-      error: (err) => this.error.set(err?.message ?? 'Unknown tenant error'),
+      error: (err) => this.error.set(toErrorMessage(err, 'Could not load tenants')),
     });
 
     this.api.framework().subscribe({
       next: (framework) => this.framework.set(framework),
-      error: (err) => this.error.set(err?.message ?? 'Unknown framework error'),
+      error: (err) => this.error.set(toErrorMessage(err, 'Could not load the payroll framework')),
     });
 
     this.api.listPayRuns().subscribe({
