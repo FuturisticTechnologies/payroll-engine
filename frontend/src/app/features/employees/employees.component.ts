@@ -143,7 +143,7 @@ export class EmployeesComponent implements OnInit {
         this.loading.set(false);
       },
       error: (err) => {
-        this.error.set(err?.message ?? 'Unknown error');
+        this.error.set(toErrorMessage(err, 'Could not load employees'));
         this.loading.set(false);
       },
     });

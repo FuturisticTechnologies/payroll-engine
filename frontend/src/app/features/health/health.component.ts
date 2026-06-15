@@ -96,7 +96,7 @@ export class HealthComponent implements OnInit {
   ngOnInit(): void {
     this.api.health().subscribe({
       next: (s) => this.status.set(s),
-      error: (err) => this.error.set(err?.message ?? 'Unknown error'),
+      error: (err) => this.error.set(toErrorMessage(err, 'Could not load health status')),
     });
   }
 }
