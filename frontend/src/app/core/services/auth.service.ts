@@ -54,9 +54,9 @@ export class AuthService {
   }
 
   login(payload: LoginPayload): Observable<TokenResponse> {
-    return this.http.get<CsrfTokenResponse>(`${this.base}/auth/csrf`).pipe(
+    return this.http.get<CsrfTokenResponse>('api/auth/csrf').pipe(
       switchMap((csrf) =>
-        this.http.post<TokenResponse>(`${this.base}/auth/login`, payload, {
+        this.http.post<TokenResponse>('api/auth/login', payload, {
           headers: new HttpHeaders({ 'X-CSRF-Token': csrf.csrf_token }),
         }),
       ),

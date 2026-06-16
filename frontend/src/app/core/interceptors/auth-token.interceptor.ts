@@ -3,6 +3,7 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 
+import { requiresAuthentication } from '../api/api-url';
 import { AuthService } from '../services/auth.service';
 
 const PROTECTED_API_PATHS = [
@@ -17,12 +18,6 @@ export const authTokenInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
   const router = inject(Router);
   const token = auth.token();
-  const isAuthEndpoint = req.url.includes('/auth/login') || req.url.includes('/auth/csrf');
-  const isProtectedApi = PROTECTED_API_PATHS.some((path) => req.url.includes(path));
-
-  if (isAuthEndpoint || !isProtectedApi) {
-    return next(req);
-  }
 
   if (!token) {
     auth.logout();
