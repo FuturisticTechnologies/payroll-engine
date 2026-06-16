@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { environment } from '../../../environments/environment';
+import { apiUrl } from '../api/api-url';
 
 export interface HealthStatus {
   status: string;
@@ -192,7 +192,7 @@ export class ApiService {
   private readonly base = environment.apiBaseUrl;
 
   health(): Observable<HealthStatus> {
-    return this.http.get<HealthStatus>(`${this.base}/health`);
+    return this.http.get<HealthStatus>(apiUrl('health'));
   }
 
   milestone(): Observable<MilestoneInfo> {
@@ -200,7 +200,7 @@ export class ApiService {
   }
 
   listEmployees(): Observable<Employee[]> {
-    return this.http.get<Employee[]>(`${this.base}/employees`);
+    return this.http.get<Employee[]>(apiUrl('employees'));
   }
 
   listTenants(): Observable<Tenant[]> {
@@ -208,11 +208,11 @@ export class ApiService {
   }
 
   framework(): Observable<PayrollFramework> {
-    return this.http.get<PayrollFramework>(`${this.base}/framework`);
+    return this.http.get<PayrollFramework>(apiUrl('framework'));
   }
 
   listPayRuns(): Observable<PayRunSummary[]> {
-    return this.http.get<PayRunSummary[]>(`${this.base}/pay-runs`);
+    return this.http.get<PayRunSummary[]>(apiUrl('pay-runs'));
   }
 
   getPayRun(id: string): Observable<PayRun> {
@@ -220,7 +220,7 @@ export class ApiService {
   }
 
   createPayRun(payload: PayRunCreate, idempotencyKey: string): Observable<PayRun> {
-    return this.http.post<PayRun>(`${this.base}/pay-runs`, payload, {
+    return this.http.post<PayRun>(apiUrl('pay-runs'), payload, {
       headers: { 'Idempotency-Key': idempotencyKey },
     });
   }

@@ -2,7 +2,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, switchMap, tap } from 'rxjs';
 
-import { environment } from '../../../environments/environment';
+import { apiUrl } from '../api/api-url';
 
 export interface TokenResponse {
   access_token: string;
@@ -56,7 +56,7 @@ export class AuthService {
   login(payload: LoginPayload): Observable<TokenResponse> {
     return this.http.get<CsrfTokenResponse>(`${this.base}/auth/csrf`).pipe(
       switchMap((csrf) =>
-        this.http.post<TokenResponse>(`${this.base}/auth/login`, payload, {
+        this.http.post<TokenResponse>(apiUrl('auth/login'), payload, {
           headers: new HttpHeaders({ 'X-CSRF-Token': csrf.csrf_token }),
         }),
       ),
