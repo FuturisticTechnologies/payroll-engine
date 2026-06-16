@@ -2,11 +2,18 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { ApiService, Employee, PayRun, PayRunCreate, PayRunSummary } from '../../core/services/api.service';
+import {
+  ApiService,
+  CatalogItem,
+  Employee,
+  PayRun,
+  PayRunCreate,
+  PayRunSummary,
+} from '../../core/services/api.service';
 
 type AdjustmentForm = FormGroup<{
   employee_id: FormControl<string>;
-  item_type: FormControl<'earning' | 'deduction'>;
+  item_type: FormControl<string>;
   code: FormControl<string>;
   description: FormControl<string>;
   amount: FormControl<string>;
@@ -43,10 +50,9 @@ type AdjustmentForm = FormGroup<{
             <label>
               Frequency
               <select formControlName="pay_frequency">
-                <option value="monthly">Monthly</option>
-                <option value="weekly">Weekly</option>
-                <option value="fortnightly">Fortnightly</option>
-                <option value="four_weekly">Four weekly</option>
+                @for (frequency of payFrequencies(); track frequency.code) {
+                  <option [value]="frequency.code">{{ frequency.label }}</option>
+                }
               </select>
             </label>
             <label>
@@ -102,8 +108,9 @@ type AdjustmentForm = FormGroup<{
                 <label>
                   Type
                   <select formControlName="item_type">
-                    <option value="earning">Earning</option>
-                    <option value="deduction">Deduction</option>
+                    @for (itemType of adjustmentItemTypes(); track itemType.code) {
+                      <option [value]="itemType.code">{{ itemType.label }}</option>
+                    }
                   </select>
                 </label>
                 <label>
@@ -588,6 +595,9 @@ export class PayRunsComponent implements OnInit {
   readonly loadingRunId = signal<string | null>(null);
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
+  // SNOV-340: option lists come from the framework catalog, not from this file.
+  readonly payFrequencies = signal<CatalogItem[]>([]);
+  readonly adjustmentItemTypes = signal<CatalogItem[]>([]);
   readonly form = new FormGroup({
     tax_year: new FormControl(2026, {
       nonNullable: true,
@@ -620,8 +630,19 @@ export class PayRunsComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.loadFramework();
     this.loadRuns();
     this.loadEmployees();
+  }
+
+  private loadFramework(): void {
+    this.api.framework().subscribe({
+      next: (framework) => {
+        this.payFrequencies.set(framework.pay_frequencies);
+        this.adjustmentItemTypes.set(framework.adjustment_item_types);
+      },
+      error: (err) => this.error.set(err?.message ?? 'Unable to load the payroll framework'),
+    });
   }
 
   get adjustments(): FormArray<AdjustmentForm> {
@@ -635,7 +656,7 @@ export class PayRunsComponent implements OnInit {
           nonNullable: true,
           validators: [Validators.required],
         }),
-        item_type: new FormControl<'earning' | 'deduction'>('earning', {
+        item_type: new FormControl<string>('earning', {
           nonNullable: true,
           validators: [Validators.required],
         }),

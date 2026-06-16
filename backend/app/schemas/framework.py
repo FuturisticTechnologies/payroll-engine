@@ -33,3 +33,8 @@ class PayrollFrameworkRead(BaseModel):
     ni_categories: list[CatalogItem]
     roles: list[RoleCatalogItem]
     permissions: list[PermissionCatalogItem]
+    # SNOV-340: added so the UI never hardcodes these. Additive, so existing
+    # clients that ignore unknown keys keep working.
+    adjustment_item_types: list[CatalogItem]
+    pay_run_statuses: list[CatalogItem]
+    pay_period_statuses: list[CatalogItem]
