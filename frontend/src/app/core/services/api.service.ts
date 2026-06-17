@@ -189,14 +189,13 @@ export interface PayRun extends PayRunSummary {
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
-  private readonly base = environment.apiBaseUrl;
 
   health(): Observable<HealthStatus> {
     return this.http.get<HealthStatus>(apiUrl('health'));
   }
 
   milestone(): Observable<MilestoneInfo> {
-    return this.http.get<MilestoneInfo>(`${this.base}/meta/milestone`);
+    return this.http.get<MilestoneInfo>(apiUrl('meta/milestone'));
   }
 
   listEmployees(): Observable<Employee[]> {
@@ -216,7 +215,7 @@ export class ApiService {
   }
 
   getPayRun(id: string): Observable<PayRun> {
-    return this.http.get<PayRun>(`${this.base}/pay-runs/${id}`);
+    return this.http.get<PayRun>(apiUrl(`pay-runs/${id}`));
   }
 
   createPayRun(payload: PayRunCreate, idempotencyKey: string): Observable<PayRun> {

@@ -5,15 +5,13 @@ import { catchError, throwError } from 'rxjs';
 
 import { AuthService } from '../services/auth.service';
 
-const PROTECTED_API_PATHS = [
-  '/tenants',
-  '/employees',
-  '/employment-contracts',
-  '/pay-runs',
-  '/framework',
-];
-
+/** Authenticates every request to the API base except the public endpoints. */
 export const authTokenInterceptor: HttpInterceptorFn = (req, next) => {
+  const apiPath = apiPathOf(req.url);
+  if (apiPath === null || isPublicApiPath(apiPath)) {
+    return next(req);
+  }
+
   const auth = inject(AuthService);
   const router = inject(Router);
   const token = auth.token();
