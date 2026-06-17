@@ -189,11 +189,11 @@ export class ApiService {
   private readonly http = inject(HttpClient);
 
   health(): Observable<HealthStatus> {
-    return this.http.get<HealthStatus>(`${this.base}/health`);
+    return this.http.get<HealthStatus>('api/health');
   }
 
   milestone(): Observable<MilestoneInfo> {
-    return this.http.get<MilestoneInfo>(`${this.base}/meta/milestone`);
+    return this.http.get<MilestoneInfo>('api/meta/milestone');
   }
 
   listEmployees(): Observable<Employee[]> {
@@ -201,7 +201,7 @@ export class ApiService {
   }
 
   listTenants(): Observable<Tenant[]> {
-    return this.http.get<Tenant[]>(`${this.base}/tenants`);
+    return this.http.get<Tenant[]>('api/tenants');
   }
 
   framework(): Observable<PayrollFramework> {

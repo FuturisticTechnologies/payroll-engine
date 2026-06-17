@@ -2,8 +2,6 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, switchMap, tap } from 'rxjs';
 
-import { environment } from '../../../environments/environment';
-
 export interface TokenResponse {
   access_token: string;
   refresh_token: string;
@@ -28,7 +26,6 @@ const TOKEN_EXPIRY_SKEW_MS = 5_000;
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
-  private readonly base = environment.apiBaseUrl;
 
   readonly authenticated = signal(this.hasCurrentStoredToken());
 
