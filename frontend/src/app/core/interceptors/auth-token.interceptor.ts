@@ -6,15 +6,11 @@ import { catchError, throwError } from 'rxjs';
 import { requiresAuthentication } from '../api/api-url';
 import { AuthService } from '../services/auth.service';
 
-const PROTECTED_API_PATHS = [
-  '/tenants',
-  '/employees',
-  '/employment-contracts',
-  '/pay-runs',
-  '/framework',
-];
-
 export const authTokenInterceptor: HttpInterceptorFn = (req, next) => {
+  if (!requiresAuthentication(req.url)) {
+    return next(req);
+  }
+
   const auth = inject(AuthService);
   const router = inject(Router);
   const token = auth.token();
