@@ -203,7 +203,7 @@ export class ApiService {
   }
 
   listTenants(): Observable<Tenant[]> {
-    return this.http.get<Tenant[]>(`${this.base}/tenants`);
+    return this.http.get<Tenant[]>(apiUrl('tenants'));
   }
 
   framework(): Observable<PayrollFramework> {
