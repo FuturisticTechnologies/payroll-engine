@@ -68,7 +68,12 @@ def test_the_owner_connection_is_accepted(engine: Engine) -> None:
 
 
 def test_a_violation_written_to_postgres_is_reported(engine: Engine) -> None:
-    """An audit entry with no actor is a violation. Written as the owner, it is visible."""
+    """An audit entry with no actor is a violation. Written as the owner, it is visible.
+
+    audit_logs is append-only (migration 20260602_0004), so the row cannot be
+    deleted afterwards. That is the control working, not a test bug. This test runs
+    only against the throwaway CI database, which is discarded after each run.
+    """
     marker = f"snov346-{uuid4().hex}"
     with engine.begin() as connection:
         connection.execute(
@@ -78,15 +83,8 @@ def test_a_violation_written_to_postgres_is_reported(engine: Engine) -> None:
             ),
             {"marker": marker},
         )
-    try:
-        with engine.connect() as connection:
-            report = run_checks(connection, environment="test")
-        result = next(r for r in report.results if r.name == "audit_entries_resolve_to_a_principal")
-        assert not result.passed
-        assert result.violations >= 1
-    finally:
-        with engine.begin() as connection:
-            connection.execute(
-                text("DELETE FROM audit_logs WHERE entity_id = :marker"),
-                {"marker": marker},
-            )
+    with engine.connect() as connection:
+        report = run_checks(connection, environment="test")
+    result = next(r for r in report.results if r.name == "audit_entries_resolve_to_a_principal")
+    assert not result.passed
+    assert result.violations >= 1
