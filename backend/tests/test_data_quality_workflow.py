@@ -65,3 +65,13 @@ def test_never_applies_migrations_to_a_real_environment(workflow: dict) -> None:
     )
     assert "DQ_SECRET_URL" in migrate["if"]
     assert migrate["if"].strip().endswith("== ''")
+
+
+def test_runs_never_overlap_on_one_database(workflow: dict) -> None:
+    """A concurrency group queues runs. cancel-in-progress must stay off, or a
+    cancelled run leaves a half-written report that looks like a finished one."""
+    concurrency = workflow.get("concurrency")
+    assert concurrency is not None, "no concurrency group: scheduled runs could overlap"
+    assert concurrency["group"].startswith("data-quality-")
+    assert concurrency["cancel-in-progress"] is False
+
