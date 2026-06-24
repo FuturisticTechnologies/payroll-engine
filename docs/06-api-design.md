@@ -41,6 +41,18 @@ Collections are lowercase plural nouns. Filters live in query string.
 | `GET` | `/api/v1/pay-runs` | List payroll run summaries |
 | `POST` | `/api/v1/pay-runs` | Calculate and persist a payroll run |
 | `GET` | `/api/v1/pay-runs/{pay_run_id}` | Fetch one payroll run with lines and ledger |
+
+Each run line carries its evidence (SNOV-351):
+
+- `items[].origin` is `contract`, `manual_adjustment` or `engine`. The stored
+  `source` is unchanged, so existing ledger hashes still verify.
+- `evidence[]` traces each figure (`base_salary`, `additional_earnings`,
+  `gross_pay`, `total_deductions`, `net_pay`) to the `item_ids` and `item_codes`
+  that produce it. A zero figure is traced to an `engine` item (`NIL_EARNINGS`
+  or `NIL_DEDUCTIONS`, amount 0), so no figure is left without evidence.
+- `reconciled` is `true` only when every figure has evidence and the line items
+  sum to the totals. A line that does not reconcile is refused before it is
+  persisted, so `false` should never appear on a stored run.
 | `GET` | `/api/v1/pay-runs/{pay_run_id}/ledger` | Fetch immutable ledger entries for a run |
 | `GET` | `/api/v1/framework` | Pay frequencies, contract types, NI categories, roles and permissions |
 
