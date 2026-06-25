@@ -6,7 +6,14 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    computed_field,
+    field_validator,
+    model_validator,
+)
 
 from app.core.payroll_framework import PAY_FREQUENCIES, PAY_FREQUENCY_CODES
 
@@ -99,6 +106,16 @@ class PayPeriodRead(BaseModel):
     updated_at: datetime
 
 
+# SNOV-351: every line item names where it came from. The stored `source` values
+# are kept as they are, because the ledger hash covers them. The API maps them to
+# the three origins in the ticket.
+ITEM_ORIGINS: dict[str, str] = {
+    "contract": "contract",
+    "manual": "manual_adjustment",
+    "engine": "engine",
+}
+
+
 class PayrollLineItemRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -110,6 +127,24 @@ class PayrollLineItemRead(BaseModel):
     taxable: bool
     pensionable: bool
     source: str
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def origin(self) -> str:
+        return ITEM_ORIGINS.get(self.source, "unknown")
+
+
+class FigureTrace(BaseModel):
+    """How one figure on a line is made up from line items.
+
+    ``item_ids`` is never empty for a figure the engine reports. A figure with
+    no evidence fails reconciliation, so the trace shows it.
+    """
+
+    figure: str
+    amount: Decimal
+    item_ids: list[UUID] = Field(default_factory=list)
+    item_codes: list[str] = Field(default_factory=list)
 
 
 class PayrollRunLineRead(BaseModel):
@@ -127,6 +162,8 @@ class PayrollRunLineRead(BaseModel):
     net_pay: Decimal
     currency: str
     items: list[PayrollLineItemRead] = Field(default_factory=list)
+    evidence: list[FigureTrace] = Field(default_factory=list)
+    reconciled: bool = False
 
 
 class PayrollLedgerEntryRead(BaseModel):
