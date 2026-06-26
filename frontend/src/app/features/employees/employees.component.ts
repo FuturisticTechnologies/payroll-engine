@@ -8,11 +8,19 @@ import {
   ErrorStateComponent,
   LoadingStateComponent,
 } from '../../shared/states';
+import { CatalogLabelPipe, UkDatePipe } from '../../shared/pipes';
 
 @Component({
   selector: 'pf-employees',
   standalone: true,
-  imports: [CommonModule, LoadingStateComponent, ErrorStateComponent, EmptyStateComponent],
+  imports: [
+    CommonModule,
+    LoadingStateComponent,
+    ErrorStateComponent,
+    EmptyStateComponent,
+    CatalogLabelPipe,
+    UkDatePipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="pf-page">
@@ -54,8 +62,8 @@ import {
                   <td><code>{{ e.employee_number }}</code></td>
                   <td><code>{{ e.national_insurance_number }} / {{ e.ni_category }}</code></td>
                   <td><code>{{ e.tax_code }}</code></td>
-                  <td>{{ e.employment_status }}</td>
-                  <td>{{ e.employment_start_date }}</td>
+                  <td>{{ e.employment_status | catalogLabel }}</td>
+                  <td>{{ e.employment_start_date | ukDate }}</td>
                   <td>{{ e.job_title ?? '-' }}</td>
                 </tr>
               }
