@@ -166,15 +166,15 @@ type AdjustmentForm = FormGroup<{
             <div class="pf-totals">
               <div>
                 <span>Gross</span>
-                <strong>{{ money(run.gross_earnings, run.currency) }}</strong>
+                <strong>{{ run.gross_earnings | ukCurrency: run.currency }}</strong>
               </div>
               <div>
                 <span>Deductions</span>
-                <strong>{{ money(run.total_deductions, run.currency) }}</strong>
+                <strong>{{ run.total_deductions | ukCurrency: run.currency }}</strong>
               </div>
               <div>
                 <span>Net pay</span>
-                <strong>{{ money(run.net_pay, run.currency) }}</strong>
+                <strong>{{ run.net_pay | ukCurrency: run.currency }}</strong>
               </div>
             </div>
 
@@ -214,12 +214,12 @@ type AdjustmentForm = FormGroup<{
               <tbody>
                 @for (run of payRuns(); track run.id) {
                   <tr>
-                    <td>{{ run.calculated_at | date: 'medium' }}</td>
-                    <td>{{ run.status }}</td>
+                    <td>{{ run.calculated_at | ukDate: 'datetime' }}</td>
+                    <td>{{ run.status | catalogLabel: payRunStatuses() }}</td>
                     <td>{{ run.employee_count }}</td>
-                    <td>{{ money(run.gross_earnings, run.currency) }}</td>
-                    <td>{{ money(run.total_deductions, run.currency) }}</td>
-                    <td>{{ money(run.net_pay, run.currency) }}</td>
+                    <td>{{ run.gross_earnings | ukCurrency: run.currency }}</td>
+                    <td>{{ run.total_deductions | ukCurrency: run.currency }}</td>
+                    <td>{{ run.net_pay | ukCurrency: run.currency }}</td>
                     <td><code>{{ shortHash(run.ledger_entry_hash) }}</code></td>
                     <td>
                       <button
@@ -258,15 +258,15 @@ type AdjustmentForm = FormGroup<{
                 @for (line of selectedRun()!.lines; track line.id) {
                   <tr>
                     <td>{{ line.employee_name }} <code>{{ line.employee_number }}</code></td>
-                    <td>{{ money(line.base_salary, line.currency) }}</td>
-                    <td>{{ money(line.additional_earnings, line.currency) }}</td>
-                    <td>{{ money(line.total_deductions, line.currency) }}</td>
-                    <td>{{ money(line.net_pay, line.currency) }}</td>
+                    <td>{{ line.base_salary | ukCurrency: line.currency }}</td>
+                    <td>{{ line.additional_earnings | ukCurrency: line.currency }}</td>
+                    <td>{{ line.total_deductions | ukCurrency: line.currency }}</td>
+                    <td>{{ line.net_pay | ukCurrency: line.currency }}</td>
                     <td>
                       <div class="pf-line-items">
                         @for (item of line.items; track item.id) {
                           <span class="pf-line-item" [class.pf-line-item--deduction]="item.item_type === 'deduction'">
-                            {{ item.code }} {{ money(item.amount, line.currency) }}
+                            {{ item.code }} {{ item.amount | ukCurrency: line.currency }}
                           </span>
                         }
                       </div>
