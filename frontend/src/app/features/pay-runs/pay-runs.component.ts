@@ -12,6 +12,7 @@ import {
 } from '../../core/services/api.service';
 import { toErrorMessage } from '../../core/errors/api-error';
 import { AuthService } from '../../core/services/auth.service';
+import { CatalogLabelPipe, UkCurrencyPipe, UkDatePipe } from '../../shared/pipes';
 
 type AdjustmentForm = FormGroup<{
   employee_id: FormControl<string>;
@@ -26,7 +27,7 @@ type AdjustmentForm = FormGroup<{
 @Component({
   selector: 'pf-pay-runs',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, UkCurrencyPipe, UkDatePipe, CatalogLabelPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="pf-page">
@@ -181,7 +182,7 @@ type AdjustmentForm = FormGroup<{
               <dt>Employees</dt>
               <dd>{{ run.employee_count }}</dd>
               <dt>Period</dt>
-              <dd>{{ run.pay_period.pay_frequency }} #{{ run.pay_period.period_number }}</dd>
+              <dd>{{ run.pay_period.pay_frequency | catalogLabel: payFrequencies() }} #{{ run.pay_period.period_number }}</dd>
               <dt>Ledger hash</dt>
               <dd><code>{{ run.ledger_entry_hash }}</code></dd>
             </dl>
@@ -301,7 +302,7 @@ type AdjustmentForm = FormGroup<{
                     <td><code>{{ shortHash(entry.payload_hash) }}</code></td>
                     <td><code>{{ shortHash(entry.previous_hash) }}</code></td>
                     <td><code>{{ shortHash(entry.entry_hash) }}</code></td>
-                    <td>{{ entry.created_at | date: 'medium' }}</td>
+                    <td>{{ entry.created_at | ukDate: 'datetime' }}</td>
                   </tr>
                 }
               </tbody>
@@ -603,6 +604,7 @@ export class PayRunsComponent implements OnInit {
   // SNOV-340: option lists come from the framework catalog, not from this file.
   readonly payFrequencies = signal<CatalogItem[]>([]);
   readonly adjustmentItemTypes = signal<CatalogItem[]>([]);
+  readonly payRunStatuses = signal<CatalogItem[]>([]);
   readonly form = new FormGroup({
     tax_year: new FormControl(2026, {
       nonNullable: true,
@@ -645,6 +647,7 @@ export class PayRunsComponent implements OnInit {
       next: (framework) => {
         this.payFrequencies.set(framework.pay_frequencies);
         this.adjustmentItemTypes.set(framework.adjustment_item_types);
+        this.payRunStatuses.set(framework.pay_run_statuses);
       },
       error: (err) => this.error.set(toErrorMessage(err, 'Could not load the payroll framework')),
     });
@@ -724,13 +727,6 @@ export class PayRunsComponent implements OnInit {
         this.saving.set(false);
       },
     });
-  }
-
-  money(value: string, currency: string): string {
-    return new Intl.NumberFormat('en-GB', {
-      style: 'currency',
-      currency,
-    }).format(Number(value));
   }
 
   shortHash(value: string | null): string {
