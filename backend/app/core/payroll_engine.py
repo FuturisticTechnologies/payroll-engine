@@ -209,7 +209,10 @@ async def _eligible_employee_contracts(
         stmt = stmt.where(Employee.id.in_(payload.employee_ids))
 
     result = await db.execute(stmt)
-    return list(result.all())
+    rows: list[tuple[Employee, EmploymentContract]] = [
+        (row[0], row[1]) for row in result.all()
+    ]
+    return rows
 
 
 def _adjustments_by_employee(

@@ -9,6 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.pagination import PageLimit, PageOffset
 from app.core.database import set_tenant_context
@@ -285,7 +286,7 @@ def _line_mappings(lines: list[PayrollRunLine]) -> list[dict[str, object]]:
 
 
 async def _previous_comparable_totals(
-    db,  # type: ignore[no-untyped-def]
+    db: AsyncSession,
     pay_run: PayrollRun,
     period: PayPeriod,
 ) -> RunTotals | None:

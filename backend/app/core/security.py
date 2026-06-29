@@ -19,11 +19,11 @@ _pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 def hash_password(plain: str) -> str:
-    return _pwd_context.hash(plain)
+    return str(_pwd_context.hash(plain))
 
 
 def verify_password(plain: str, hashed: str) -> bool:
-    return _pwd_context.verify(plain, hashed)
+    return bool(_pwd_context.verify(plain, hashed))
 
 
 def create_access_token(
@@ -44,7 +44,7 @@ def create_access_token(
     }
     if extra_claims:
         payload.update(extra_claims)
-    return jwt.encode(payload, settings.app_secret_key, algorithm=settings.jwt_algorithm)
+    return str(jwt.encode(payload, settings.app_secret_key, algorithm=settings.jwt_algorithm))
 
 
 def create_refresh_token(subject: str) -> str:
@@ -56,12 +56,13 @@ def create_refresh_token(subject: str) -> str:
         "exp": int(expire.timestamp()),
         "type": "refresh",
     }
-    return jwt.encode(payload, settings.app_secret_key, algorithm=settings.jwt_algorithm)
+    return str(jwt.encode(payload, settings.app_secret_key, algorithm=settings.jwt_algorithm))
 
 
 def decode_token(token: str) -> dict[str, Any]:
-    return jwt.decode(
+    claims: dict[str, Any] = jwt.decode(
         token,
         settings.app_secret_key,
         algorithms=[settings.jwt_algorithm],
     )
+    return claims
