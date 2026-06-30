@@ -86,5 +86,14 @@ jobs:
       # this pack it is slower, because starting the workers costs more than a
       # three second suite. Turn it on with `-n auto --dist loadfile` when the
       # serial run passes roughly a minute, not before.
+      # SNOV-359: the RBAC catalog must agree with itself, and the evidence
+      # document must be generated from it. A catalog change without a regenerated
+      # document fails here.
+      - name: RBAC catalog drift guard
+        run: pytest tests/test_rbac_matrix.py -q
+
+      - name: RBAC evidence document is current
+        run: python scripts/export_rbac_matrix.py --check
+
       - name: Run tests
         run: pytest --durations=10
