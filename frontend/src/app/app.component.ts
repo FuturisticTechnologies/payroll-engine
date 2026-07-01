@@ -1,5 +1,22 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  NavigationEnd,
+  NavigationStart,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
+import { filter } from 'rxjs';
 
 import { AuthService } from './core/services/auth.service';
 
@@ -9,15 +26,18 @@ import { AuthService } from './core/services/auth.service';
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <a class="pf-skip" href="#main-content" (click)="skipToContent($event)">Skip to main content</a>
+
     <div class="pf-shell">
-      <aside class="pf-sidebar">
-        <div class="pf-brand">
-          <span class="pf-brand__mark">PF</span>
-          <div class="pf-brand__text">
-            <strong>PayrollFuturistic</strong>
-            <small>Snovasys - UK HMRC-ready</small>
+      <aside class="pf-sidebar" [class.pf-sidebar--open]="menuOpen()">
+        <div class="pf-sidebar__bar">
+          <div class="pf-brand">
+            <span class="pf-brand__mark">PF</span>
+            <div class="pf-brand__text">
+              <strong>PayrollFuturistic</strong>
+              <small>Snovasys - UK HMRC-ready</small>
+            </div>
           </div>
-        </div>
 
         <nav class="pf-nav" aria-label="Main">
           @if (auth.authenticated()) {
@@ -51,7 +71,7 @@ import { AuthService } from './core/services/auth.service';
         </footer>
       </aside>
 
-      <main class="pf-main">
+      <main id="main-content" class="pf-main" tabindex="-1" #main>
         <router-outlet />
       </main>
     </div>
@@ -150,13 +170,40 @@ import { AuthService } from './core/services/auth.service';
         overflow-y: auto;
       }
 
+      .pf-main:focus {
+        outline: none;
+      }
+
       @media (max-width: 760px) {
         .pf-shell {
           grid-template-columns: 1fr;
+          grid-template-rows: auto 1fr;
         }
 
         .pf-sidebar {
-          position: static;
+          position: sticky;
+          top: 0;
+          z-index: 50;
+          padding: 12px 16px;
+          gap: 12px;
+        }
+
+        .pf-menu-toggle {
+          display: inline-block;
+        }
+
+        .pf-menu {
+          display: none;
+          max-height: calc(100vh - 80px);
+          overflow-y: auto;
+        }
+
+        .pf-sidebar--open .pf-menu {
+          display: flex;
+        }
+
+        .pf-main {
+          padding: 20px 16px;
         }
       }
     `,
