@@ -83,6 +83,23 @@ import { AuthService } from './core/services/auth.service';
         height: 100%;
       }
 
+      .pf-skip {
+        position: absolute;
+        left: 8px;
+        top: -48px;
+        z-index: 100;
+        background: #fff;
+        color: var(--pf-color-primary);
+        padding: 10px 14px;
+        border-radius: 8px;
+        font-weight: 600;
+        box-shadow: var(--pf-shadow);
+      }
+
+      .pf-skip:focus {
+        top: 8px;
+      }
+
       .pf-shell {
         display: grid;
         grid-template-columns: 260px 1fr;
@@ -96,6 +113,32 @@ import { AuthService } from './core/services/auth.service';
         display: flex;
         flex-direction: column;
         gap: 24px;
+      }
+
+      .pf-sidebar__bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .pf-menu {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 24px;
+      }
+
+      .pf-menu-toggle {
+        display: none;
+        border: 1px solid rgba(255, 255, 255, 0.4);
+        border-radius: 8px;
+        background: transparent;
+        color: #fff;
+        padding: 8px 12px;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
       }
 
       .pf-brand {
@@ -148,9 +191,15 @@ import { AuthService } from './core/services/auth.service';
         color: #fff;
       }
 
+      .pf-sidebar a:focus-visible,
+      .pf-sidebar button:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+      }
+
       .pf-sidebar__footer {
         margin-top: auto;
-        opacity: 0.6;
+        opacity: 0.85;
       }
 
       .pf-logout {
