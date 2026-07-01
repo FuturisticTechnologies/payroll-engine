@@ -38,6 +38,9 @@ backend-test: ## Run backend tests inside the container
 backend-lint: ## Ruff (blocking) + mypy (non-blocking), as CI runs them
 	docker compose exec backend sh -c "ruff check app tests && { mypy app || echo 'mypy reported errors (non-blocking, as in CI)'; }"
 
+rbac-matrix: ## Regenerate the RBAC evidence document from the catalog (SNOV-359)
+	cd backend && python scripts/export_rbac_matrix.py
+
 migrate: ## Apply database migrations
 	docker compose exec backend alembic upgrade head
 
