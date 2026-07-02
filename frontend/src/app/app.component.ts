@@ -39,36 +39,49 @@ import { AuthService } from './core/services/auth.service';
             </div>
           </div>
 
-        <nav class="pf-nav" aria-label="Main">
-          @if (auth.authenticated()) {
-            <a routerLink="/" routerLinkActive="pf-nav__item--active" [routerLinkActiveOptions]="{ exact: true }" class="pf-nav__item">
-              Dashboard
-            </a>
-            @if (auth.can('employees:read')) {
-              <a routerLink="/employees" routerLinkActive="pf-nav__item--active" class="pf-nav__item">
-                Employees
-              </a>
-              <a routerLink="/framework" routerLinkActive="pf-nav__item--active" class="pf-nav__item">
-                Payroll framework
-              </a>
-            }
-            @if (auth.can('payroll:read')) {
-              <a routerLink="/pay-runs" routerLinkActive="pf-nav__item--active" class="pf-nav__item">
-                Payroll runs
-              </a>
-            }
-          }
-          <a routerLink="/health" routerLinkActive="pf-nav__item--active" class="pf-nav__item">
-            System health
-          </a>
-        </nav>
+          <button
+            type="button"
+            class="pf-menu-toggle"
+            aria-controls="pf-menu"
+            [attr.aria-expanded]="menuOpen()"
+            (click)="toggleMenu()"
+          >
+            {{ menuOpen() ? 'Close menu' : 'Menu' }}
+          </button>
+        </div>
 
-        <footer class="pf-sidebar__footer">
-          @if (auth.authenticated()) {
-            <button type="button" class="pf-logout" (click)="logout()">Sign out</button>
-          }
-          <small>Milestone 3 - Jun&nbsp;2026</small>
-        </footer>
+        <div id="pf-menu" class="pf-menu">
+          <nav class="pf-nav" aria-label="Main">
+            @if (auth.authenticated()) {
+              <a routerLink="/" routerLinkActive="pf-nav__item--active" [routerLinkActiveOptions]="{ exact: true }" class="pf-nav__item">
+                Dashboard
+              </a>
+              @if (auth.can('employees:read')) {
+                <a routerLink="/employees" routerLinkActive="pf-nav__item--active" class="pf-nav__item">
+                  Employees
+                </a>
+                <a routerLink="/framework" routerLinkActive="pf-nav__item--active" class="pf-nav__item">
+                  Payroll framework
+                </a>
+              }
+              @if (auth.can('payroll:read')) {
+                <a routerLink="/pay-runs" routerLinkActive="pf-nav__item--active" class="pf-nav__item">
+                  Payroll runs
+                </a>
+              }
+            }
+            <a routerLink="/health" routerLinkActive="pf-nav__item--active" class="pf-nav__item">
+              System health
+            </a>
+          </nav>
+
+          <footer class="pf-sidebar__footer">
+            @if (auth.authenticated()) {
+              <button type="button" class="pf-logout" (click)="logout()">Sign out</button>
+            }
+            <small>Milestone 3 - Jun&nbsp;2026</small>
+          </footer>
+        </div>
       </aside>
 
       <main id="main-content" class="pf-main" tabindex="-1" #main>
@@ -261,6 +274,46 @@ import { AuthService } from './core/services/auth.service';
 export class AppComponent {
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
+
+  readonly menuOpen = signal(false);
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    let firstNavigation = true;
+
+    this.router.events
+      .pipe(
+        takeUntilDestroyed(destroyRef),
+        filter((event) => event instanceof NavigationStart),
+      )
+      .subscribe(() => this.menuOpen.set(false));
+
+    // Move focus to the new page so keyboard and screen reader users start at its content.
+    // Skipped on first load so the skip link stays the first tab stop.
+    this.router.events
+      .pipe(
+        takeUntilDestroyed(destroyRef),
+        filter((event) => event instanceof NavigationEnd),
+      )
+      .subscribe(() => {
+        if (firstNavigation) {
+          firstNavigation = false;
+          return;
+        }
+        this.main().nativeElement.focus({ preventScroll: true });
+        window.scrollTo({ top: 0 });
+      });
+  }
+
+  toggleMenu(): void {
+    this.menuOpen.update((open) => !open);
+  }
+
+  skipToContent(event: Event): void {
+    event.preventDefault();
+    this.main().nativeElement.focus();
+  }
 
   logout(): void {
     this.auth.logout();
