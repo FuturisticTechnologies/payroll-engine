@@ -13,6 +13,7 @@ export const appRoutes: Routes = [
   {
     path: '',
     pathMatch: 'full',
+    title: 'Dashboard',
     canActivate: [authGuard],
     loadComponent: () =>
       import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
@@ -44,6 +45,7 @@ export const appRoutes: Routes = [
   },
   {
     path: 'pay-runs',
+    title: 'Payroll runs',
     canActivate: [permissionGuard],
     data: { permission: 'payroll:read' },
     loadComponent: () =>
@@ -51,8 +53,14 @@ export const appRoutes: Routes = [
   },
   {
     path: 'health',
+    title: 'System health',
     loadComponent: () =>
       import('./features/health/health.component').then((m) => m.HealthComponent),
   },
-  { path: '**', redirectTo: '' },
+  {
+    path: '**',
+    title: 'Page not found',
+    loadComponent: () =>
+      import('./features/not-found/not-found.component').then((m) => m.NotFoundComponent),
+  },
 ];
