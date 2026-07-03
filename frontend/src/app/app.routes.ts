@@ -6,6 +6,7 @@ import { permissionGuard } from './core/guards/permission.guard';
 export const appRoutes: Routes = [
   {
     path: 'login',
+    title: 'Sign in',
     loadComponent: () =>
       import('./features/login/login.component').then((m) => m.LoginComponent),
   },
@@ -18,6 +19,7 @@ export const appRoutes: Routes = [
   },
   {
     path: 'access-denied',
+    title: 'Access denied',
     canActivate: [authGuard],
     loadComponent: () =>
       import('./features/access-denied/access-denied.component').then(
@@ -26,6 +28,7 @@ export const appRoutes: Routes = [
   },
   {
     path: 'employees',
+    title: 'Employees',
     canActivate: [permissionGuard],
     data: { permission: 'employees:read' },
     loadComponent: () =>
@@ -33,6 +36,7 @@ export const appRoutes: Routes = [
   },
   {
     path: 'framework',
+    title: 'Payroll framework',
     canActivate: [permissionGuard],
     data: { permission: 'employees:read' },
     loadComponent: () =>
