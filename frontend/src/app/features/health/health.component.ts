@@ -3,11 +3,12 @@ import { CommonModule } from '@angular/common';
 
 import { ApiService, HealthStatus } from '../../core/services/api.service';
 import { toErrorMessage } from '../../core/errors/api-error';
+import { ErrorStateComponent, LoadingStateComponent } from '../../shared/states';
 
 @Component({
   selector: 'pf-health',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, LoadingStateComponent, ErrorStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="pf-page">
@@ -29,7 +30,7 @@ import { toErrorMessage } from '../../core/errors/api-error';
           <p>{{ error() }}</p>
         </div>
       } @else {
-        <p class="pf-muted">Checking…</p>
+        <pf-loading-state message="Checking backend…" />
       }
     </section>
   `,

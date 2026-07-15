@@ -3,11 +3,16 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 
 import { ApiService, Employee } from '../../core/services/api.service';
 import { toErrorMessage } from '../../core/errors/api-error';
+import {
+  EmptyStateComponent,
+  ErrorStateComponent,
+  LoadingStateComponent,
+} from '../../shared/states';
 
 @Component({
   selector: 'pf-employees',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, LoadingStateComponent, ErrorStateComponent, EmptyStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="pf-page">
@@ -19,17 +24,13 @@ import { toErrorMessage } from '../../core/errors/api-error';
       </header>
 
       @if (loading()) {
-        <p class="pf-muted">Loading...</p>
+        <pf-loading-state message="Loading employees…" />
       } @else if (error()) {
-        <p class="pf-error">{{ error() }}</p>
+        <pf-error-state title="Could not load employees" [message]="error()!" (retry)="load()" />
       } @else if (employees().length === 0) {
-        <div class="pf-empty">
-          <p>No employees yet.</p>
-          <p class="pf-muted">
-            Use <code>POST /api/v1/employees</code> to create one. See OpenAPI docs at
-            <a href="http://127.0.0.1:8000/docs" target="_blank" rel="noopener">/docs</a>.
-          </p>
-        </div>
+        <pf-empty-state title="No employees yet">
+          Employees added to this tenant will appear here.
+        </pf-empty-state>
       } @else {
         <div class="pf-table-wrap">
           <table class="pf-table">
