@@ -25,10 +25,7 @@ import { ErrorStateComponent, LoadingStateComponent } from '../../shared/states'
           </dl>
         </div>
       } @else if (error()) {
-        <div class="pf-panel pf-panel--err">
-          <h3>Backend unreachable</h3>
-          <p>{{ error() }}</p>
-        </div>
+        <pf-error-state title="Backend unreachable" [message]="error()!" (retry)="load()" />
       } @else {
         <pf-loading-state message="Checking backend…" />
       }
@@ -69,11 +66,6 @@ import { ErrorStateComponent, LoadingStateComponent } from '../../shared/states'
         border-left: 4px solid var(--pf-color-accent);
       }
 
-      .pf-panel--err {
-        border-left: 4px solid var(--pf-color-danger);
-        color: var(--pf-color-danger);
-      }
-
       dl {
         display: grid;
         grid-template-columns: 140px 1fr;
@@ -95,6 +87,12 @@ export class HealthComponent implements OnInit {
   readonly error = signal<string | null>(null);
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
+    this.error.set(null);
+    this.status.set(null);
     this.api.health().subscribe({
       next: (s) => this.status.set(s),
       error: (err) => this.error.set(toErrorMessage(err, 'Could not load health status')),
