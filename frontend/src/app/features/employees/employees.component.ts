@@ -32,6 +32,7 @@ import {
     EmptyStateComponent,
     CatalogLabelPipe,
     NiMaskPipe,
+    RouterLink,
     UkDatePipe,
     EmployeeFormComponent,
   ],
@@ -179,7 +180,7 @@ import {
                     </td>
                     <td>{{ e.email }}</td>
                     <td><code>{{ e.employee_number }}</code></td>
-                    <td><code>{{ e.national_insurance_number }} / {{ e.ni_category }}</code></td>
+                    <td><code>{{ e.national_insurance_number | niMask }} / {{ e.ni_category }}</code></td>
                     <td><code>{{ e.tax_code }}</code></td>
                     <td>{{ e.employment_status | catalogLabel }}</td>
                     <td>{{ e.employment_start_date | ukDate }}</td>
