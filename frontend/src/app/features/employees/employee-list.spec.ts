@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { ApiService, Employee } from '../../core/services/api.service';
@@ -80,6 +81,7 @@ describe('EmployeesComponent search, paging and loading more', () => {
       .and.callFake((_limit: number, offset: number) => of(offset === 0 ? firstPage : nextPage));
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         { provide: ApiService, useValue: { listEmployees, framework: () => of({ ni_categories: [] }) } },
         { provide: AuthService, useValue: { can: () => false } },
       ],
