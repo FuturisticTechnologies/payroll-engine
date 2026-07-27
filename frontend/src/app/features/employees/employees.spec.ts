@@ -141,6 +141,7 @@ describe('EmployeesComponent', () => {
   function create(permissions: string[], employees: Employee[] = []) {
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         {
           provide: ApiService,
           useValue: {
