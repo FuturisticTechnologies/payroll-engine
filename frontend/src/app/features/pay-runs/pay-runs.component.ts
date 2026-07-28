@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import {
@@ -13,7 +14,22 @@ import {
 import { toErrorMessage } from '../../core/errors/api-error';
 import { AuthService } from '../../core/services/auth.service';
 import { FieldErrorComponent, fieldHasError, focusFirstInvalid } from '../../shared/forms';
+import { todayIso } from '../../shared/dates/iso-date';
+import {
+  FieldErrorComponent,
+  fieldHasError,
+  normaliseMoney,
+} from '../../shared/forms';
 import { CatalogLabelPipe, UkCurrencyPipe, UkDatePipe } from '../../shared/pipes';
+import {
+  findDuplicateAdjustments,
+  maxPeriodFor,
+  paymentDateValidator,
+  periodEndValidator,
+  periodNumberValidator,
+  taxYearLabel,
+} from './pay-run-rules';
+import { formatLongDate } from '../../shared/dates/iso-date';
 
 type AdjustmentForm = FormGroup<{
   employee_id: FormControl<string>;
@@ -51,6 +67,10 @@ type AdjustmentForm = FormGroup<{
         <form class="pf-panel pf-form" [formGroup]="form" (ngSubmit)="createRun()">
           <h2>Create pay run</h2>
           <p class="pf-muted">Fields marked <span class="pf-required" aria-hidden="true">*</span> are required.</p>
+          <p class="pf-muted pf-suggest">
+            Prefilled for the current {{ frequencyLabel() }} period.
+            <button type="button" class="pf-secondary-button" (click)="applySuggestion(true)">Reset to suggested period</button>
+          </p>
           <div class="pf-form__grid">
             <div class="pf-field">
               <label for="pr-tax_year">Tax year <span class="pf-required" aria-hidden="true">*</span></label>
@@ -61,6 +81,7 @@ type AdjustmentForm = FormGroup<{
                 [attr.aria-invalid]="invalid(form.controls.tax_year) ? 'true' : null"
                 [attr.aria-describedby]="invalid(form.controls.tax_year) ? 'pr-tax_year-error' : null"
               />
+              <small id="pr-tax_year-hint" class="pf-hint">{{ taxYearHint() }}</small>
               <pf-field-error errorId="pr-tax_year-error" label="Tax year" [control]="form.controls.tax_year" />
             </div>
             <div class="pf-field">
@@ -72,6 +93,7 @@ type AdjustmentForm = FormGroup<{
                 [attr.aria-invalid]="invalid(form.controls.period_number) ? 'true' : null"
                 [attr.aria-describedby]="invalid(form.controls.period_number) ? 'pr-period_number-error' : null"
               />
+              <small id="pr-period-hint" class="pf-hint">{{ periodHint() }}</small>
               <pf-field-error errorId="pr-period_number-error" label="Period" [control]="form.controls.period_number" />
             </div>
             <div class="pf-field">
@@ -120,6 +142,7 @@ type AdjustmentForm = FormGroup<{
                 [attr.aria-invalid]="invalid(form.controls.payment_date) ? 'true' : null"
                 [attr.aria-describedby]="invalid(form.controls.payment_date) ? 'pr-payment_date-error' : null"
               />
+              <small id="pr-payment-hint" class="pf-hint">Must fall in the tax year.</small>
               <pf-field-error errorId="pr-payment_date-error" label="Payment date" [control]="form.controls.payment_date" />
             </div>
             <label class="pf-form__wide">
@@ -185,6 +208,11 @@ type AdjustmentForm = FormGroup<{
                     [attr.aria-describedby]="invalid(adjustment.controls.code) ? 'pr-adj-' + $index + '-code' + '-error' : null"
                   />
                   <pf-field-error [errorId]="'pr-adj-' + $index + '-code' + '-error'" label="Code" [control]="adjustment.controls.code" />
+                  @if (duplicates().has($index)) {
+                    <p class="pf-warning" [id]="'pr-adj-' + $index + '-duplicate'">
+                      Same employee, type and code as adjustment {{ duplicates().get($index)! + 1 }}. Check this is not entered twice.
+                    </p>
+                  }
                 </div>
                 <div class="pf-field">
                   <label [for]="'pr-adj-' + $index + '-description'">Description <span class="pf-required" aria-hidden="true">*</span></label>
@@ -206,6 +234,7 @@ type AdjustmentForm = FormGroup<{
                     [attr.aria-invalid]="invalid(adjustment.controls.amount) ? 'true' : null"
                     [attr.aria-describedby]="invalid(adjustment.controls.amount) ? 'pr-adj-' + $index + '-amount' + '-error' : null"
                   />
+                  <small [id]="'pr-adj-' + $index + '-amount-hint'" class="pf-hint">Pounds and pence, e.g. 250.50.</small>
                   <pf-field-error [errorId]="'pr-adj-' + $index + '-amount' + '-error'" label="Amount" [control]="adjustment.controls.amount" />
                 </div>
                 <div class="pf-adjustment-row__flags">
@@ -228,6 +257,13 @@ type AdjustmentForm = FormGroup<{
               </div>
             }
           </div>
+
+          @if (duplicates().size > 0) {
+            <p class="pf-warning" role="status">
+              {{ duplicates().size }} {{ duplicates().size === 1 ? 'adjustment repeats' : 'adjustments repeat' }}
+              an earlier one. You can still calculate the run if that is intended.
+            </p>
+          }
 
           @if (error()) {
             <p class="pf-error" role="alert">{{ error() }}</p>
@@ -427,6 +463,28 @@ type AdjustmentForm = FormGroup<{
       .pf-error {
         color: var(--pf-color-danger);
         margin: 0;
+      }
+
+      .pf-warning {
+        margin: 0;
+        padding: 6px 10px;
+        border-left: 3px solid #b45309;
+        background: #fffbeb;
+        color: #92400e;
+        font-size: 12px;
+      }
+
+      .pf-hint {
+        color: var(--pf-color-ink-muted);
+        font-size: 11px;
+      }
+
+      .pf-suggest {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        font-size: 12px;
       }
 
       .pf-success {
@@ -691,6 +749,7 @@ export class PayRunsComponent implements OnInit {
   private readonly api = inject(ApiService);
   protected readonly auth = inject(AuthService);
   private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly invalid = fieldHasError;
 
   readonly employees = signal<Employee[]>([]);
@@ -707,6 +766,9 @@ export class PayRunsComponent implements OnInit {
   readonly payFrequencies = signal<CatalogItem[]>([]);
   readonly adjustmentItemTypes = signal<CatalogItem[]>([]);
   readonly payRunStatuses = signal<CatalogItem[]>([]);
+  // Starting point for a monthly run; replaced once the catalogue says what is available.
+  private readonly initial = suggestPayRun(12, todayIso());
+
   readonly form = new FormGroup({
     tax_year: new FormControl(2026, {
       nonNullable: true,
@@ -739,6 +801,26 @@ export class PayRunsComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    const c = this.form.controls;
+    c.period_end.addValidators(periodEndValidator);
+    c.payment_date.addValidators(paymentDateValidator);
+    const quietly = { emitEvent: false };
+    // These checks compare two fields, so re-run them when the other one changes.
+    c.period_start.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => c.period_end.updateValueAndValidity(quietly));
+    c.tax_year.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => c.payment_date.updateValueAndValidity(quietly));
+    c.pay_frequency.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.applySuggestion(false);
+      c.period_number.updateValueAndValidity(quietly);
+    });
+    this.adjustments.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.duplicates.set(findDuplicateAdjustments(this.adjustments.getRawValue())));
+    c.payment_date.updateValueAndValidity(quietly);
+
     this.loadFramework();
     this.loadRuns();
     this.loadEmployees();
@@ -748,11 +830,78 @@ export class PayRunsComponent implements OnInit {
     this.api.framework().subscribe({
       next: (framework) => {
         this.payFrequencies.set(framework.pay_frequencies);
+        const frequency = this.form.controls.pay_frequency;
+        if (!framework.pay_frequencies.some((f) => f.code === frequency.value) && framework.pay_frequencies.length > 0) {
+          frequency.setValue(framework.pay_frequencies[0].code);
+        } else {
+          this.applySuggestion(false);
+        }
+        this.form.controls.period_number.updateValueAndValidity({ emitEvent: false });
         this.adjustmentItemTypes.set(framework.adjustment_item_types);
         this.payRunStatuses.set(framework.pay_run_statuses);
       },
       error: (err) => this.error.set(toErrorMessage(err, 'Could not load the payroll framework')),
     });
+  }
+
+  /** Highest allowed period number for the selected frequency. */
+  periodLimit(): { max: number | null; label: string } {
+    return this.limitFor(this.form.controls.pay_frequency.value);
+  }
+
+  limitFor(code: string): { max: number | null; label: string } {
+    const frequency = this.payFrequencies().find((f) => f.code === code);
+    return {
+      max: maxPeriodFor(this.payFrequencies(), code),
+    };
+  }
+
+  frequencyLabel(): string {
+    const code = this.form.controls.pay_frequency.value;
+    return (this.payFrequencies().find((f) => f.code === code)?.label ?? code).toLowerCase();
+  }
+
+  periodHint(): string {
+    const { max, label } = this.periodLimit();
+    return max === null ? 'A whole number, starting at 1.' : `1 to ${max} for ${label} pay runs.`;
+  }
+
+  taxYearHint(): string {
+    const year = Number(this.form.controls.tax_year.value);
+    if (!Number.isInteger(year)) {
+      return 'The year the tax year starts, e.g. 2026.';
+    }
+    const { start, end } = taxYearBounds(year);
+    return `${taxYearLabel(year)}: ${formatLongDate(start)} to ${formatLongDate(end)}.`;
+  }
+
+  /**
+   * Fills the period fields with the current period for the chosen frequency.
+   * Unless forced, it leaves alone anything the user has already edited.
+   */
+  applySuggestion(force: boolean): void {
+    const c = this.form.controls;
+    const fields = [c.tax_year, c.period_number, c.period_start, c.period_end, c.payment_date];
+    if (!force && fields.some((control) => control.dirty)) {
+      return;
+    }
+    const perYear = this.periodLimit().max ?? 12;
+    this.form.patchValue(suggestPayRun(perYear, todayIso()), { emitEvent: false });
+    for (const control of fields) {
+      control.markAsPristine();
+      control.updateValueAndValidity({ emitEvent: false });
+    }
+  }
+
+  codeDescribedBy(index: number, hasError: boolean): string | null {
+    const ids: string[] = [];
+    if (hasError) {
+      ids.push(`pr-adj-${index}-code-error`);
+    }
+    if (this.duplicates().has(index)) {
+      ids.push(`pr-adj-${index}-duplicate`);
+    }
+    return ids.join(' ') || null;
   }
 
   get adjustments(): FormArray<AdjustmentForm> {
