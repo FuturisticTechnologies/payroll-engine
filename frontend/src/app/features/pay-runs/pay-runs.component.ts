@@ -7,17 +7,19 @@ import {
   ApiService,
   CatalogItem,
   Employee,
+  PayFrequency,
   PayRun,
   PayRunCreate,
   PayRunSummary,
 } from '../../core/services/api.service';
 import { toErrorMessage } from '../../core/errors/api-error';
 import { AuthService } from '../../core/services/auth.service';
-import { FieldErrorComponent, fieldHasError, focusFirstInvalid } from '../../shared/forms';
 import { todayIso } from '../../shared/dates/iso-date';
 import {
   FieldErrorComponent,
   fieldHasError,
+  focusFirstInvalid,
+  moneyAmountValidator,
   normaliseMoney,
 } from '../../shared/forms';
 import { CatalogLabelPipe, UkCurrencyPipe, UkDatePipe } from '../../shared/pipes';
@@ -27,6 +29,8 @@ import {
   paymentDateValidator,
   periodEndValidator,
   periodNumberValidator,
+  suggestPayRun,
+  taxYearBounds,
   taxYearLabel,
 } from './pay-run-rules';
 import { formatLongDate } from '../../shared/dates/iso-date';
@@ -140,7 +144,7 @@ type AdjustmentForm = FormGroup<{
                 type="date" formControlName="payment_date"
                 aria-required="true"
                 [attr.aria-invalid]="invalid(form.controls.payment_date) ? 'true' : null"
-                [attr.aria-describedby]="invalid(form.controls.payment_date) ? 'pr-payment_date-error' : null"
+                [attr.aria-describedby]="'pr-payment-hint' + (invalid(form.controls.payment_date) ? ' pr-payment_date-error' : '')"
               />
               <small id="pr-payment-hint" class="pf-hint">Must fall in the tax year.</small>
               <pf-field-error errorId="pr-payment_date-error" label="Payment date" [control]="form.controls.payment_date" />
@@ -763,20 +767,22 @@ export class PayRunsComponent implements OnInit {
   /** Screen-reader-only status text for submission results. */
   readonly announcement = signal('');
   // SNOV-340: option lists come from the framework catalog, not from this file.
-  readonly payFrequencies = signal<CatalogItem[]>([]);
+  readonly payFrequencies = signal<PayFrequency[]>([]);
+  /** Adjustment index -> index of the earlier adjustment it repeats. */
+  readonly duplicates = signal<Map<number, number>>(new Map());
   readonly adjustmentItemTypes = signal<CatalogItem[]>([]);
   readonly payRunStatuses = signal<CatalogItem[]>([]);
   // Starting point for a monthly run; replaced once the catalogue says what is available.
   private readonly initial = suggestPayRun(12, todayIso());
 
   readonly form = new FormGroup({
-    tax_year: new FormControl(2026, {
+    tax_year: new FormControl(this.initial.tax_year, {
       nonNullable: true,
       validators: [Validators.required, Validators.min(2000), Validators.max(2100)],
     }),
-    period_number: new FormControl(6, {
+    period_number: new FormControl(this.initial.period_number, {
       nonNullable: true,
-      validators: [Validators.required, Validators.min(1), Validators.max(53)],
+      validators: [Validators.required, periodNumberValidator((code) => this.limitFor(code))],
     }),
     pay_frequency: new FormControl('monthly', {
       nonNullable: true,
@@ -786,7 +792,7 @@ export class PayRunsComponent implements OnInit {
       nonNullable: true,
       validators: [Validators.required],
     }),
-    period_end: new FormControl('2026-06-30', {
+    period_end: new FormControl(this.initial.period_end, {
       nonNullable: true,
       validators: [Validators.required],
     }),
@@ -929,7 +935,7 @@ export class PayRunsComponent implements OnInit {
         }),
         amount: new FormControl('', {
           nonNullable: true,
-          validators: [Validators.required, Validators.min(0.01)],
+          validators: [Validators.required, moneyAmountValidator],
         }),
         taxable: new FormControl(true, { nonNullable: true }),
         pensionable: new FormControl(true, { nonNullable: true }),
