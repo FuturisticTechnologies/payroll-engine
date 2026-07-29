@@ -83,7 +83,7 @@ type AdjustmentForm = FormGroup<{
                 type="number" formControlName="tax_year"
                 aria-required="true"
                 [attr.aria-invalid]="invalid(form.controls.tax_year) ? 'true' : null"
-                [attr.aria-describedby]="invalid(form.controls.tax_year) ? 'pr-tax_year-error' : null"
+                [attr.aria-describedby]="'pr-tax_year-hint' + (invalid(form.controls.tax_year) ? ' pr-tax_year-error' : '')"
               />
               <small id="pr-tax_year-hint" class="pf-hint">{{ taxYearHint() }}</small>
               <pf-field-error errorId="pr-tax_year-error" label="Tax year" [control]="form.controls.tax_year" />
@@ -95,7 +95,7 @@ type AdjustmentForm = FormGroup<{
                 type="number" formControlName="period_number"
                 aria-required="true"
                 [attr.aria-invalid]="invalid(form.controls.period_number) ? 'true' : null"
-                [attr.aria-describedby]="invalid(form.controls.period_number) ? 'pr-period_number-error' : null"
+                [attr.aria-describedby]="'pr-period-hint' + (invalid(form.controls.period_number) ? ' pr-period_number-error' : '')"
               />
               <small id="pr-period-hint" class="pf-hint">{{ periodHint() }}</small>
               <pf-field-error errorId="pr-period_number-error" label="Period" [control]="form.controls.period_number" />
