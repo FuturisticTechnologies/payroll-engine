@@ -209,7 +209,7 @@ type AdjustmentForm = FormGroup<{
                     type="text" formControlName="code" placeholder="BONUS"
                     aria-required="true"
                     [attr.aria-invalid]="invalid(adjustment.controls.code) ? 'true' : null"
-                    [attr.aria-describedby]="invalid(adjustment.controls.code) ? 'pr-adj-' + $index + '-code' + '-error' : null"
+                    [attr.aria-describedby]="codeDescribedBy($index, invalid(adjustment.controls.code))"
                   />
                   <pf-field-error [errorId]="'pr-adj-' + $index + '-code' + '-error'" label="Code" [control]="adjustment.controls.code" />
                   @if (duplicates().has($index)) {
