@@ -236,7 +236,7 @@ type AdjustmentForm = FormGroup<{
                     type="text" inputmode="decimal" autocomplete="off" formControlName="amount"
                     aria-required="true"
                     [attr.aria-invalid]="invalid(adjustment.controls.amount) ? 'true' : null"
-                    [attr.aria-describedby]="invalid(adjustment.controls.amount) ? 'pr-adj-' + $index + '-amount' + '-error' : null"
+                    [attr.aria-describedby]="'pr-adj-' + $index + '-amount-hint' + (invalid(adjustment.controls.amount) ? ' pr-adj-' + $index + '-amount-error' : '')"
                   />
                   <small [id]="'pr-adj-' + $index + '-amount-hint'" class="pf-hint">Pounds and pence, e.g. 250.50.</small>
                   <pf-field-error [errorId]="'pr-adj-' + $index + '-amount' + '-error'" label="Amount" [control]="adjustment.controls.amount" />
@@ -788,7 +788,7 @@ export class PayRunsComponent implements OnInit {
       nonNullable: true,
       validators: [Validators.required],
     }),
-    period_start: new FormControl('2026-06-01', {
+    period_start: new FormControl(this.initial.period_start, {
       nonNullable: true,
       validators: [Validators.required],
     }),
@@ -796,7 +796,7 @@ export class PayRunsComponent implements OnInit {
       nonNullable: true,
       validators: [Validators.required],
     }),
-    payment_date: new FormControl('2026-06-30', {
+    payment_date: new FormControl(this.initial.payment_date, {
       nonNullable: true,
       validators: [Validators.required],
     }),
@@ -897,6 +897,7 @@ export class PayRunsComponent implements OnInit {
     this.form.patchValue(suggestPayRun(perYear, todayIso()), { emitEvent: false });
     for (const control of fields) {
       control.markAsPristine();
+      control.markAsUntouched();
       control.updateValueAndValidity({ emitEvent: false });
     }
   }
