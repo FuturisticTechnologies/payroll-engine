@@ -965,7 +965,7 @@ export class PayRunsComponent implements OnInit {
       item_type: adjustment.item_type,
       code: adjustment.code.trim(),
       description: adjustment.description.trim(),
-      amount: Number(adjustment.amount).toFixed(2),
+      amount: normaliseMoney(adjustment.amount),
       taxable: adjustment.taxable,
       pensionable: adjustment.pensionable,
     }));
