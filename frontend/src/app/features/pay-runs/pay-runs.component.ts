@@ -233,7 +233,7 @@ type AdjustmentForm = FormGroup<{
                   <label [for]="'pr-adj-' + $index + '-amount'">Amount <span class="pf-required" aria-hidden="true">*</span></label>
                   <input
                     [id]="'pr-adj-' + $index + '-amount'"
-                    type="number" min="0.01" step="0.01" formControlName="amount"
+                    type="text" inputmode="decimal" autocomplete="off" formControlName="amount"
                     aria-required="true"
                     [attr.aria-invalid]="invalid(adjustment.controls.amount) ? 'true' : null"
                     [attr.aria-describedby]="invalid(adjustment.controls.amount) ? 'pr-adj-' + $index + '-amount' + '-error' : null"
@@ -825,6 +825,7 @@ export class PayRunsComponent implements OnInit {
     this.adjustments.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.duplicates.set(findDuplicateAdjustments(this.adjustments.getRawValue())));
+    c.period_end.updateValueAndValidity(quietly);
     c.payment_date.updateValueAndValidity(quietly);
 
     this.loadFramework();
@@ -859,6 +860,7 @@ export class PayRunsComponent implements OnInit {
     const frequency = this.payFrequencies().find((f) => f.code === code);
     return {
       max: maxPeriodFor(this.payFrequencies(), code),
+      label: (frequency?.label ?? code).toLowerCase(),
     };
   }
 
