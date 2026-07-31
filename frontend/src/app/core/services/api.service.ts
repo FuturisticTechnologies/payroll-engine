@@ -46,6 +46,35 @@ export interface EmployeeCreate {
   job_title?: string | null;
 }
 
+export interface EmploymentContract {
+  id: string;
+  tenant_id: string;
+  employee_id: string;
+  contract_type: string;
+  pay_frequency: string;
+  /** Decimal string from the API, e.g. `"45000.00"`. */
+  annual_salary: string | null;
+  weekly_hours: string | null;
+  effective_from: string;
+  effective_to: string | null;
+  currency: string;
+  is_primary: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EmploymentContractCreate {
+  employee_id: string;
+  contract_type: string;
+  pay_frequency: string;
+  annual_salary: string | null;
+  weekly_hours: string | null;
+  effective_from: string;
+  effective_to: string | null;
+  currency: string;
+  is_primary: boolean;
+}
+
 export interface Tenant {
   id: string;
   name: string;
@@ -254,6 +283,21 @@ export class ApiService {
 
   getEmployee(id: string): Observable<Employee> {
     return this.http.get<Employee>(apiUrl(`employees/${encodeURIComponent(id)}`));
+  }
+
+  listContracts(employeeId: string, limit?: number): Observable<EmploymentContract[]> {
+    return this.http.get<EmploymentContract[]>(apiUrl('employment-contracts'), {
+      params: { employee_id: employeeId, ...pageParams(limit) },
+    });
+  }
+
+  createContract(
+    payload: EmploymentContractCreate,
+    idempotencyKey: string,
+  ): Observable<EmploymentContract> {
+    return this.http.post<EmploymentContract>(apiUrl('employment-contracts'), payload, {
+      headers: { 'Idempotency-Key': idempotencyKey },
+    });
   }
 
   createEmployee(payload: EmployeeCreate, idempotencyKey: string): Observable<Employee> {
