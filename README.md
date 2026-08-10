@@ -468,3 +468,5 @@ curl -X POST http://localhost:8000/api/v1/pay-runs \
 ## License
 
 Proprietary (c) 2026 Snovasys Software Solutions Ltd. All rights reserved.
+
+
