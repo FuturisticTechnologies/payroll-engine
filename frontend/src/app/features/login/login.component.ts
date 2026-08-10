@@ -15,8 +15,14 @@ import { AuthService } from '../../core/services/auth.service';
   template: `
     <section class="pf-login">
       <div class="pf-login__panel">
-        <h1>Admin sign in</h1>
-        <p class="pf-muted">Use the seeded Milestone 2 administrator account.</p>
+        <h1>Sign in</h1>
+        <p class="pf-muted">Enter your account details to continue.</p>
+
+        @if (sessionExpired()) {
+          <p class="pf-notice" role="status">
+            Your session has expired. Please sign in again to continue.
+          </p>
+        }
 
         <form [formGroup]="form" (ngSubmit)="submit()">
           <label>
@@ -122,6 +128,10 @@ import { AuthService } from '../../core/services/auth.service';
 export class LoginComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  // Captured once so the notice survives while the user types; cleared on successful sign-in.
+  readonly sessionExpired = signal(this.auth.sessionExpired());
 
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
@@ -145,7 +155,9 @@ export class LoginComponent {
     this.auth.login(this.form.getRawValue()).subscribe({
       next: () => {
         this.loading.set(false);
-        void this.router.navigateByUrl('/framework');
+        void this.router.navigateByUrl(
+          safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')),
+        );
       },
       error: () => {
         this.loading.set(false);

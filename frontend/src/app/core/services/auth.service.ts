@@ -39,8 +39,7 @@ export class AuthService {
       return null;
     }
     if (!this.isTokenCurrent(token)) {
-      this.clearStoredSession();
-      this.authenticated.set(false);
+      this.expireSession();
       return null;
     }
     return token;
@@ -68,6 +67,12 @@ export class AuthService {
   logout(): void {
     this.clearStoredSession();
     this.authenticated.set(false);
+  }
+
+  /** Signs out because the session ended, not because the user chose to. */
+  expireSession(): void {
+    this.logout();
+    this.sessionExpired.set(true);
   }
 
   private clearStoredSession(): void {
