@@ -29,7 +29,7 @@ jobs:
         image: postgres:16-alpine
         env:
           POSTGRES_USER: payroll
-          POSTGRES_PASSWORD: payroll_dev_pwd
+          POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD }}
           POSTGRES_DB: payroll
         ports:
           - 5432:5432
@@ -46,9 +46,9 @@ jobs:
     env:
       APP_ENV: test
       APP_DEBUG: "false"
-      APP_SECRET_KEY: ci-secret-key-at-least-32-characters-long
-      DATABASE_URL: postgresql+asyncpg://payroll:payroll_dev_pwd@localhost:5432/payroll
-      DATABASE_URL_SYNC: postgresql+psycopg2://payroll:payroll_dev_pwd@localhost:5432/payroll
+      APP_SECRET_KEY: ${{ secrets.CI_APP_SECRET_KEY }}
+      DATABASE_URL: postgresql+asyncpg://payroll:${{ secrets.CI_POSTGRES_PASSWORD }}@localhost:5432/payroll
+      DATABASE_URL_SYNC: postgresql+psycopg2://payroll:${{ secrets.CI_POSTGRES_PASSWORD }}@localhost:5432/payroll
       REDIS_URL: redis://localhost:6379/0
 
     steps:
