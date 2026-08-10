@@ -30,6 +30,8 @@ export class AuthService {
   private readonly http = inject(HttpClient);
 
   readonly authenticated = signal(this.hasCurrentStoredToken());
+  /** True when the last sign-out was forced (expired token or 401), so login can explain why. */
+  readonly sessionExpired = signal(false);
 
   token(): string | null {
     const token = localStorage.getItem(TOKEN_KEY);
