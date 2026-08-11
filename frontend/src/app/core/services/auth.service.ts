@@ -60,7 +60,10 @@ export class AuthService {
           headers: new HttpHeaders({ 'X-CSRF-Token': csrf.csrf_token }),
         }),
       ),
-      tap((token) => this.storeToken(token)),
+      tap((token) => {
+        this.sessionExpired.set(false);
+        this.storeToken(token);
+      }),
     );
   }
 

@@ -36,7 +36,7 @@ import { AuthService } from '../../core/services/auth.service';
           </label>
 
           @if (error()) {
-            <p class="pf-error">{{ error() }}</p>
+            <p class="pf-error" role="alert">{{ error() }}</p>
           }
 
           <button type="submit" [disabled]="form.invalid || loading()">
@@ -159,9 +159,9 @@ export class LoginComponent {
           safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')),
         );
       },
-      error: () => {
+      error: (err: unknown) => {
         this.loading.set(false);
-        this.error.set('Sign in failed. Check the admin credentials.');
+        this.error.set(signInErrorMessage(err));
       },
     });
   }
