@@ -81,6 +81,17 @@ jobs:
         run: |
           alembic downgrade base
           alembic upgrade head
+          
+            - name: Run tests
+        run: pytest --durations=10 --junitxml=test-results/junit.xml
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-junit
+          path: backend/test-results/junit.xml
+
 
       # Runtime, not coverage (M3-12). The pack logged in once per test, and
       # the bcrypt verify that costs was larger than every calculation under
