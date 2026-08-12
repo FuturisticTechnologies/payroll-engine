@@ -273,7 +273,7 @@ type AdjustmentForm = FormGroup<{
           }
 
           @if (error()) {
-            <p class="pf-error" role="alert">{{ error() }}</p>
+            <p class="pf-error" role="alert" id="pr-error" tabindex="-1">{{ error() }}</p>
           }
 
           @if (successMessage()) {
@@ -342,6 +342,18 @@ type AdjustmentForm = FormGroup<{
                 </p>
               }
 
+              <div class="pf-actions">
+                <button type="button" [disabled]="saving()" [attr.aria-busy]="saving()" (click)="confirmRun()">
+                  {{ saving() ? 'Calculating…' : retryable() ? 'Retry calculation' : 'Confirm and calculate' }}
+                </button>
+                <button type="button" class="pf-secondary-button" [disabled]="saving()" (click)="editRun()">
+                  Edit details
+                </button>
+              </div>
+            </section>
+          } @else {
+            <button type="submit">Review pay run</button>
+          }
         </form>
         }
 
