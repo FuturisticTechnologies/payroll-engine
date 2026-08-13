@@ -25,6 +25,7 @@ import {
 import { CatalogLabelPipe, UkCurrencyPipe, UkDatePipe } from '../../shared/pipes';
 import {
   findDuplicateAdjustments,
+  payRunErrorMessage,
   maxPeriodFor,
   paymentDateValidator,
   periodEndValidator,
@@ -68,7 +69,7 @@ type AdjustmentForm = FormGroup<{
 
       <div class="pf-grid">
         @if (auth.can('payroll:run')) {
-        <form class="pf-panel pf-form" [formGroup]="form" (ngSubmit)="createRun()">
+        <form class="pf-panel pf-form" [formGroup]="form" (ngSubmit)="reviewRun()">
           <h2>Create pay run</h2>
           <p class="pf-muted">Fields marked <span class="pf-required" aria-hidden="true">*</span> are required.</p>
           <p class="pf-muted pf-suggest">
@@ -282,9 +283,6 @@ type AdjustmentForm = FormGroup<{
 
           <div class="pf-sr-only" role="status" aria-live="polite">{{ announcement() }}</div>
 
-          <button type="submit" [disabled]="saving()">
-            {{ saving() ? 'Calculating...' : 'Calculate run' }}
-          </button>
           @if (review(); as r) {
             <section class="pf-review" aria-labelledby="pr-review-heading">
               <h3 id="pr-review-heading" tabindex="-1">Review before calculating</h3>
