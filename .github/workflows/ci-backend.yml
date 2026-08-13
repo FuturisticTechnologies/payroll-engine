@@ -92,6 +92,9 @@ jobs:
           name: backend-junit
           path: backend/test-results/junit.xml
 
+      - name: Check the test count has not dropped
+        run: python ../scripts/check_test_count.py test-results/junit.xml
+
 
       # Runtime, not coverage (M3-12). The pack logged in once per test, and
       # the bcrypt verify that costs was larger than every calculation under
