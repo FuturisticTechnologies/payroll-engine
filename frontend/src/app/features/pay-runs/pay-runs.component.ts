@@ -78,9 +78,9 @@ interface PayRunReview {
         <form class="pf-panel pf-form" [formGroup]="form" (ngSubmit)="reviewRun()">
           <h2>Create pay run</h2>
           <p class="pf-muted">Fields marked <span class="pf-required" aria-hidden="true">*</span> are required.</p>
-          <p class="pf-muted pf-suggest">
+          <p class="pf-muted">
             Prefilled for the current {{ frequencyLabel() }} period.
-            <button type="button" class="pf-secondary-button" (click)="applySuggestion(true)">Reset to suggested period</button>
+            <button type="button" class="pf-secondary-button" [disabled]="review() !== null" (click)="applySuggestion(true)">Reset to suggested period</button>
           </p>
           <fieldset class="pf-fieldset" [disabled]="review() !== null">
           <div class="pf-form__grid">
