@@ -46,6 +46,12 @@ type AdjustmentForm = FormGroup<{
   pensionable: FormControl<boolean>;
 }>;
 
+interface PayRunReview {
+  payload: PayRunCreate;
+  scope: string;
+  adjustments: (NonNullable<PayRunCreate['adjustments']>[number] & { employee: string })[];
+}
+
 @Component({
   selector: 'pf-pay-runs',
   standalone: true,
