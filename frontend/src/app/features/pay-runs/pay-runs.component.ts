@@ -1135,6 +1135,15 @@ export class PayRunsComponent implements OnInit {
     });
   }
 
+  private focus(selector: string): void {
+    (this.host.nativeElement as HTMLElement).querySelector<HTMLElement>(selector)?.focus();
+  }
+
+  private employeeName(id: string): string {
+    const employee = this.employees().find((e) => e.id === id);
+    return employee ? `${employee.first_name} ${employee.last_name}` : 'Selected employee';
+  }
+
   shortHash(value: string | null): string {
     return value ? `${value.slice(0, 10)}...` : '-';
   }
