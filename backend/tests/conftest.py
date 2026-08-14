@@ -117,3 +117,11 @@ def auth_headers(_session_auth: dict[str, str]) -> dict[str, str]:
     into the next one.
     """
     return dict(_session_auth)
+
+@pytest.fixture(scope="session")
+def client() -> Iterator[TestClient]:
+    """Start the app once per session. This is the one place that owns the test
+    database, and CI migrates it once with `alembic upgrade head` before pytest
+    runs. Do not add a per-module fixture that migrates again: it is what SNOV-358
+    removed to bring the runtime down.
+    """
