@@ -1047,7 +1047,11 @@ export class PayRunsComponent implements OnInit {
     this.adjustments.removeAt(index);
   }
 
-  createRun(): void {
+  /** Step 1: validate, then show everything that will be sent for confirmation. */
+  reviewRun(): void {
+    if (this.saving() || this.review()) {
+      return;
+    }
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.error.set(null);
@@ -1060,7 +1064,7 @@ export class PayRunsComponent implements OnInit {
     const adjustments = raw.adjustments.map((adjustment) => ({
       employee_id: adjustment.employee_id,
       item_type: adjustment.item_type,
-      code: adjustment.code.trim(),
+      code: adjustment.code.trim().toUpperCase(),
       description: adjustment.description.trim(),
       amount: normaliseMoney(adjustment.amount),
       taxable: adjustment.taxable,
@@ -1119,8 +1123,11 @@ export class PayRunsComponent implements OnInit {
     this.error.set(null);
     this.successMessage.set(null);
     this.announcement.set('Calculating pay run…');
-    this.api.createPayRun(payload, `ui-pay-run-${crypto.randomUUID()}`).subscribe({
+    this.api.createPayRun(review.payload, this.attempt.key).subscribe({
       next: (run) => {
+        this.attempt = null;
+        this.review.set(null);
+        this.retryable.set(false);
         this.selectedRun.set(run);
         this.saving.set(false);
         this.successMessage.set('Pay run calculated.');
