@@ -579,14 +579,6 @@ interface PayRunReview {
         font-size: 11px;
       }
 
-      .pf-suggest {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 8px;
-        font-size: 12px;
-      }
-
       .pf-success {
         color: #08745f;
         margin: 0;
@@ -860,6 +852,9 @@ export class PayRunsComponent implements OnInit {
   readonly saving = signal(false);
   /** The request awaiting confirmation; null while the form is being edited. */
   readonly review = signal<PayRunReview | null>(null);
+  /** True after a failed attempt, until the request succeeds or is edited. */
+  readonly retryable = signal(false);
+  private attempt: { key: string; fingerprint: string } | null = null;
   readonly error = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   /** Screen-reader-only status text for submission results. */
@@ -1057,7 +1052,7 @@ export class PayRunsComponent implements OnInit {
       this.form.markAllAsTouched();
       this.error.set(null);
       this.successMessage.set(null);
-      this.announcement.set('Pay run not calculated. Please correct the highlighted fields.');
+      this.announcement.set('Pay run not ready for review. Please correct the highlighted fields.');
       setTimeout(() => focusFirstInvalid(this.host.nativeElement));
       return;
     }
