@@ -1134,11 +1134,13 @@ export class PayRunsComponent implements OnInit {
         this.announcement.set('Pay run calculated successfully.');
         this.loadRuns();
       },
-      error: (err) => {
-        const message = toErrorMessage(err, 'Could not calculate pay run');
+      error: (err: unknown) => {
+        const message = payRunErrorMessage(err);
         this.error.set(message);
+        this.retryable.set(true);
         this.announcement.set(`Pay run failed. ${message}`);
         this.saving.set(false);
+        setTimeout(() => this.focus('#pr-error'));
       },
     });
   }
