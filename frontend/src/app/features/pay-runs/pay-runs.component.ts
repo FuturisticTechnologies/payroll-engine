@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import {
@@ -8,7 +9,6 @@ import {
   CatalogItem,
   Employee,
   PayFrequency,
-  PayRun,
   PayRunCreate,
   PayRunSummary,
 } from '../../core/services/api.service';
@@ -62,6 +62,7 @@ interface PayRunReview {
     UkDatePipe,
     CatalogLabelPipe,
     FieldErrorComponent,
+    RouterLink,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -284,7 +285,12 @@ interface PayRunReview {
           }
 
           @if (successMessage()) {
-            <p class="pf-success">{{ successMessage() }}</p>
+            <p class="pf-success">
+              {{ successMessage() }}
+              @if (createdRunId(); as id) {
+                <a [routerLink]="['/pay-runs', id]">View run details</a>
+              }
+            </p>
           }
 
           <div class="pf-sr-only" role="status" aria-live="polite">{{ announcement() }}</div>
@@ -361,34 +367,6 @@ interface PayRunReview {
         </form>
         }
 
-        @if (selectedRun(); as run) {
-          <article class="pf-panel pf-run">
-            <h2>Run details</h2>
-            <div class="pf-totals">
-              <div>
-                <span>Gross</span>
-                <strong>{{ run.gross_earnings | ukCurrency: run.currency }}</strong>
-              </div>
-              <div>
-                <span>Deductions</span>
-                <strong>{{ run.total_deductions | ukCurrency: run.currency }}</strong>
-              </div>
-              <div>
-                <span>Net pay</span>
-                <strong>{{ run.net_pay | ukCurrency: run.currency }}</strong>
-              </div>
-            </div>
-
-            <dl>
-              <dt>Employees</dt>
-              <dd>{{ run.employee_count }}</dd>
-              <dt>Period</dt>
-              <dd>{{ run.pay_period.pay_frequency | catalogLabel: payFrequencies() }} #{{ run.pay_period.period_number }}</dd>
-              <dt>Ledger hash</dt>
-              <dd><code>{{ run.ledger_entry_hash }}</code></dd>
-            </dl>
-          </article>
-        }
       </div>
 
       <article class="pf-panel">
@@ -409,7 +387,7 @@ interface PayRunReview {
                   <th>Deductions</th>
                   <th>Net</th>
                   <th>Ledger</th>
-                  <th>Evidence</th>
+                  <th>Details</th>
                 </tr>
               </thead>
               <tbody>
@@ -423,14 +401,7 @@ interface PayRunReview {
                     <td>{{ run.net_pay | ukCurrency: run.currency }}</td>
                     <td><code>{{ shortHash(run.ledger_entry_hash) }}</code></td>
                     <td>
-                      <button
-                        type="button"
-                        class="pf-table-button"
-                        [disabled]="loadingRunId() === run.id"
-                        (click)="selectRun(run.id)"
-                      >
-                        {{ loadingRunId() === run.id ? 'Loading...' : 'Inspect' }}
-                      </button>
+                      <a class="pf-table-link" [routerLink]="['/pay-runs', run.id]">View</a>
                     </td>
                   </tr>
                 }
@@ -440,77 +411,6 @@ interface PayRunReview {
         }
       </article>
 
-      @if (selectedRun()?.lines?.length) {
-        <article class="pf-panel">
-          <h2>Employee results</h2>
-          <div class="pf-table-wrap">
-            <table class="pf-table">
-              <thead>
-                <tr>
-                  <th>Employee</th>
-                  <th>Base</th>
-                  <th>Extra</th>
-                  <th>Deductions</th>
-                  <th>Net</th>
-                  <th>Line items</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (line of selectedRun()!.lines; track line.id) {
-                  <tr>
-                    <td>{{ line.employee_name }} <code>{{ line.employee_number }}</code></td>
-                    <td>{{ line.base_salary | ukCurrency: line.currency }}</td>
-                    <td>{{ line.additional_earnings | ukCurrency: line.currency }}</td>
-                    <td>{{ line.total_deductions | ukCurrency: line.currency }}</td>
-                    <td>{{ line.net_pay | ukCurrency: line.currency }}</td>
-                    <td>
-                      <div class="pf-line-items">
-                        @for (item of line.items; track item.id) {
-                          <span class="pf-line-item" [class.pf-line-item--deduction]="item.item_type === 'deduction'">
-                            {{ item.code }} {{ item.amount | ukCurrency: line.currency }}
-                          </span>
-                        }
-                      </div>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </article>
-      }
-
-      @if (selectedRun()?.ledger_entries?.length) {
-        <article class="pf-panel">
-          <h2>Ledger evidence</h2>
-          <div class="pf-table-wrap">
-            <table class="pf-table">
-              <thead>
-                <tr>
-                  <th>Sequence</th>
-                  <th>Entry type</th>
-                  <th>Payload hash</th>
-                  <th>Previous hash</th>
-                  <th>Entry hash</th>
-                  <th>Created</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (entry of selectedRun()!.ledger_entries; track entry.id) {
-                  <tr>
-                    <td>{{ entry.sequence_number }}</td>
-                    <td>{{ entry.entry_type }}</td>
-                    <td><code>{{ shortHash(entry.payload_hash) }}</code></td>
-                    <td><code>{{ shortHash(entry.previous_hash) }}</code></td>
-                    <td><code>{{ shortHash(entry.entry_hash) }}</code></td>
-                    <td>{{ entry.created_at | ukDate: 'datetime' }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </article>
-      }
     </section>
   `,
   styles: [
@@ -593,7 +493,7 @@ interface PayRunReview {
 
       .pf-grid {
         display: grid;
-        grid-template-columns: minmax(320px, 1fr) minmax(280px, 0.9fr);
+        grid-template-columns: 1fr;
         gap: 16px;
         margin-top: 22px;
       }
@@ -719,58 +619,9 @@ interface PayRunReview {
         color: var(--pf-color-danger);
       }
 
-      .pf-table-button {
-        border: 1px solid var(--pf-color-border);
-        background: #fff;
-        color: var(--pf-color-primary);
-        padding: 6px 10px;
+      .pf-table-link {
         font-size: 12px;
-
-        &:disabled {
-          color: var(--pf-color-ink-muted);
-        }
-      }
-
-      .pf-totals {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 10px;
-        margin-bottom: 16px;
-
-        div {
-          border: 1px solid var(--pf-color-border);
-          border-radius: var(--pf-radius);
-          padding: 10px;
-        }
-
-        span,
-        strong {
-          display: block;
-        }
-
-        span {
-          color: var(--pf-color-ink-muted);
-          font-size: 11px;
-          text-transform: uppercase;
-        }
-      }
-
-      dl {
-        display: grid;
-        grid-template-columns: 90px 1fr;
-        gap: 8px 12px;
-        margin: 0;
-        font-size: 13px;
-      }
-
-      dt {
-        color: var(--pf-color-ink-muted);
-      }
-
-      dd {
-        margin: 0;
-        min-width: 0;
-        overflow-wrap: anywhere;
+        font-weight: 600;
       }
 
       .pf-table-wrap {
@@ -801,28 +652,6 @@ interface PayRunReview {
         }
       }
 
-      .pf-line-items {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        min-width: 240px;
-      }
-
-      .pf-line-item {
-        border: 1px solid rgba(8, 116, 95, 0.25);
-        border-radius: 999px;
-        background: #ecfdf5;
-        color: #08745f;
-        padding: 3px 8px;
-        font-size: 11px;
-      }
-
-      .pf-line-item--deduction {
-        border-color: rgba(185, 28, 28, 0.22);
-        background: #fef2f2;
-        color: #b91c1c;
-      }
-
       @media (max-width: 980px) {
         .pf-grid,
         .pf-form__grid,
@@ -846,9 +675,9 @@ export class PayRunsComponent implements OnInit {
 
   readonly employees = signal<Employee[]>([]);
   readonly payRuns = signal<PayRunSummary[]>([]);
-  readonly selectedRun = signal<PayRun | null>(null);
+  /** Id of the run just calculated, so the success message can link to it. */
+  readonly createdRunId = signal<string | null>(null);
   readonly loading = signal(true);
-  readonly loadingRunId = signal<string | null>(null);
   readonly saving = signal(false);
   /** The request awaiting confirmation; null while the form is being edited. */
   readonly review = signal<PayRunReview | null>(null);
@@ -1083,6 +912,7 @@ export class PayRunsComponent implements OnInit {
     this.error.set(null);
     this.retryable.set(false);
     this.successMessage.set(null);
+    this.createdRunId.set(null);
     this.review.set({
       payload,
       scope: raw.employee_id ? this.employeeName(raw.employee_id) : 'All eligible employees',
@@ -1128,7 +958,7 @@ export class PayRunsComponent implements OnInit {
         this.attempt = null;
         this.review.set(null);
         this.retryable.set(false);
-        this.selectedRun.set(run);
+        this.createdRunId.set(run.id ?? null);
         this.saving.set(false);
         this.successMessage.set('Pay run calculated.');
         this.announcement.set('Pay run calculated successfully.');
@@ -1158,30 +988,12 @@ export class PayRunsComponent implements OnInit {
     return value ? `${value.slice(0, 10)}...` : '-';
   }
 
-  selectRun(id: string): void {
-    this.loadingRunId.set(id);
-    this.error.set(null);
-    this.api.getPayRun(id).subscribe({
-      next: (run) => {
-        this.selectedRun.set(run);
-        this.loadingRunId.set(null);
-      },
-      error: (err) => {
-        this.error.set(toErrorMessage(err, 'Could not load pay run evidence'));
-        this.loadingRunId.set(null);
-      },
-    });
-  }
-
   private loadRuns(): void {
     this.loading.set(true);
     this.api.listPayRuns().subscribe({
       next: (runs) => {
         this.payRuns.set(runs);
         this.loading.set(false);
-        if (!this.selectedRun() && runs.length > 0) {
-          this.selectRun(runs[0].id);
-        }
       },
       error: (err) => {
         this.error.set(toErrorMessage(err, 'Could not load payroll runs'));
