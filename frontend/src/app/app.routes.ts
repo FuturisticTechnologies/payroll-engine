@@ -62,6 +62,14 @@ export const appRoutes: Routes = [
       import('./features/pay-runs/pay-runs.component').then((m) => m.PayRunsComponent),
   },
   {
+    path: 'pay-runs/:id',
+    title: 'Pay run details',
+    canActivate: [permissionGuard],
+    data: { permission: 'payroll:read' },
+    loadComponent: () =>
+      import('./features/pay-runs/pay-run-detail.component').then((m) => m.PayRunDetailComponent),
+  },
+  {
     path: 'health',
     title: 'System health',
     loadComponent: () =>
