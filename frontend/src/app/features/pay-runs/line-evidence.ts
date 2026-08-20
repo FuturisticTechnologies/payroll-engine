@@ -71,3 +71,41 @@ export function figureViews(line: PayRunLine): FigureView[] {
     };
   });
 }
+
+/**
+ * Why a line does not reconcile, in plain words. Empty when it does. Combines
+ * what the API flagged with arithmetic re-checked from the line's own items.
+ */
+export function lineIssues(line: PayRunLine): string[] {
+  const issues: string[] = [];
+  const views = figureViews(line);
+  for (const view of views) {
+    if (view.untraced) {
+      issues.push(`${view.label} has no line items as evidence.`);
+    } else if (view.missingCodes.length > 0) {
+      issues.push(`${view.label} refers to items that are not on this line: ${view.missingCodes.join(', ')}.`);
+    } else if (view.mismatch) {
+      issues.push(`${view.label} does not equal the sum of the items it is made up of.`);
+    }
+  }
+  const earnings = line.items.filter((i) => i.item_type === 'earning').reduce((s, i) => s + toPence(i.amount), 0);
+  const deductions = line.items.filter((i) => i.item_type === 'deduction').reduce((s, i) => s + toPence(i.amount), 0);
+  if (earnings !== toPence(line.gross_pay)) {
+    issues.push('Gross pay does not equal the sum of the earning items.');
+  }
+  if (deductions !== toPence(line.total_deductions)) {
+    issues.push('Total deductions do not equal the sum of the deduction items.');
+  }
+  if (toPence(line.gross_pay) - toPence(line.total_deductions) !== toPence(line.net_pay)) {
+    issues.push('Net pay does not equal gross pay minus deductions.');
+  }
+  if (line.reconciled === false && issues.length === 0) {
+    issues.push('The API marked this line as not reconciled.');
+  }
+  return issues;
+}
+
+/** True when the API flagged the line, or the figures re-checked here do not add up. */
+export function isUnreconciled(line: PayRunLine): boolean {
+  return line.reconciled === false || lineIssues(line).length > 0;
+}
