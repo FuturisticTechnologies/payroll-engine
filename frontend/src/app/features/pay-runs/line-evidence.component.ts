@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 import { PayRunLine } from '../../core/services/api.service';
 import { CatalogLabelPipe, UkCurrencyPipe } from '../../shared/pipes';
-import { figureViews, originLabel } from './line-evidence';
+import { figureViews, lineIssues, originLabel } from './line-evidence';
 
 /** The evidence behind one employee's pay: how each figure is made up and where each item came from. */
 @Component({
@@ -11,6 +11,18 @@ import { figureViews, originLabel } from './line-evidence';
   imports: [CatalogLabelPipe, UkCurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (issues().length > 0) {
+      <div class="pf-warning" role="alert">
+        <strong>This line does not reconcile.</strong>
+        <ul>
+          @for (issue of issues(); track issue) {
+            <li>{{ issue }}</li>
+          }
+        </ul>
+        <span>Do not rely on these figures until this is resolved.</span>
+      </div>
+    }
+
     <p class="pf-gross">
       Gross pay <strong>{{ line().gross_pay | ukCurrency: line().currency }}</strong>
     </p>
@@ -97,6 +109,22 @@ import { figureViews, originLabel } from './line-evidence';
         }
       }
 
+      .pf-warning {
+        display: grid;
+        gap: 6px;
+        margin-bottom: 12px;
+        padding: 10px 12px;
+        border-left: 4px solid #b91c1c;
+        background: #fef2f2;
+        color: #7f1d1d;
+        font-size: 13px;
+
+        ul {
+          margin: 0;
+          padding-left: 18px;
+        }
+      }
+
       .pf-figures {
         display: grid;
         gap: 8px;
@@ -167,5 +195,6 @@ export class LineEvidenceComponent {
   readonly line = input.required<PayRunLine>();
 
   protected readonly figures = computed(() => figureViews(this.line()));
+  protected readonly issues = computed(() => lineIssues(this.line()));
   protected readonly originText = originLabel;
 }
