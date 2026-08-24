@@ -1,5 +1,8 @@
+import { TestBed } from '@angular/core/testing';
+
 import { FigureTrace, PayRunLine, PayrollLineItem } from '../../core/services/api.service';
 import { figureViews, isUnreconciled, lineIssues, originLabel, toPence } from './line-evidence';
+import { PayRunLinesComponent } from './pay-run-lines.component';
 
 const item = (
   id: string,
@@ -114,5 +117,66 @@ describe('line evidence helpers', () => {
 
   it('still warns when the API flags a line but nothing else explains it', () => {
     expect(lineIssues(goodLine({ reconciled: false }))).toEqual(['The API marked this line as not reconciled.']);
+  });
+});
+
+describe('PayRunLinesComponent evidence', () => {
+  function create(lines: PayRunLine[]) {
+    TestBed.configureTestingModule({});
+    const fixture = TestBed.createComponent(PayRunLinesComponent);
+    fixture.componentRef.setInput('lines', lines);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  const toggle = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('tbody button')!;
+
+  it('keeps evidence collapsed until asked, and shows gross pay, makeup and origins when expanded', () => {
+    const fixture = create([goodLine()]);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('✓ Reconciled');
+    expect(el.textContent).not.toContain('How each figure is made up');
+    expect(toggle(el).getAttribute('aria-expanded')).toBe('false');
+
+    toggle(el).click();
+    fixture.detectChanges();
+    const text = el.textContent!;
+    expect(toggle(el).getAttribute('aria-expanded')).toBe('true');
+    expect(toggle(el).getAttribute('aria-controls')).toBe('line-evidence-l1');
+    expect(el.querySelector('#line-evidence-l1')).not.toBeNull();
+    expect(text).toContain('Gross pay');
+    expect(text).toContain('£3,200.00');
+    expect(text).toContain('Made up of');
+    expect(text).toContain('Manual adjustment');
+    expect(text).toContain('Calculated by the engine');
+    expect(text).toContain('Contract');
+    expect(text).not.toContain('does not reconcile');
+
+    toggle(el).click();
+    fixture.detectChanges();
+    expect(el.textContent).not.toContain('How each figure is made up');
+  });
+
+  it('warns clearly about a line that does not reconcile, in the table and when expanded', () => {
+    const bad = goodLine({
+      reconciled: false,
+      evidence: goodLine().evidence.map((t) => (t.figure === 'additional_earnings' ? { ...t, item_ids: [], item_codes: [] } : t)),
+    });
+    const fixture = create([goodLine({ id: 'l0', employee_name: 'Grace Hopper' }), bad]);
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('1 line does not reconcile');
+    expect(el.textContent).toContain('⚠ Does not reconcile');
+
+    el.querySelectorAll<HTMLButtonElement>('tbody button')[1].click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('This line does not reconcile.');
+    expect(el.textContent).toContain('Additional earnings has no line items as evidence.');
+    expect(el.textContent).toContain('No evidence');
+  });
+
+  it('gives each expand button a name that includes the employee', () => {
+    const fixture = create([goodLine()]);
+    expect(toggle(fixture.nativeElement as HTMLElement).textContent).toContain('evidence for Ada Lovelace');
   });
 });
