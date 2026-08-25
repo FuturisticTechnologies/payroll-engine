@@ -46,14 +46,24 @@ const run = {
       contract_id: 'c1',
       employee_number: 'EMP-1',
       employee_name: 'Ada Lovelace',
-      base_salary: '3000.00',
-      additional_earnings: '0.00',
+      base_salary: '2800.00',
+      additional_earnings: '200.00',
       gross_pay: '3000.00',
       total_deductions: '600.00',
       net_pay: '2400.00',
       currency: 'GBP',
+      reconciled: true,
       items: [
-        { id: 'i1', item_type: 'deduction', code: 'PAYE', description: 'Tax', amount: '600.00', taxable: false, pensionable: false, source: 'engine' },
+        { id: 'i1', item_type: 'earning', code: 'SALARY', description: 'Salary', amount: '2800.00', taxable: true, pensionable: true, source: 'contract', origin: 'contract' },
+        { id: 'i2', item_type: 'earning', code: 'BONUS', description: 'Bonus', amount: '200.00', taxable: true, pensionable: true, source: 'manual', origin: 'manual_adjustment' },
+        { id: 'i3', item_type: 'deduction', code: 'PAYE', description: 'Tax', amount: '600.00', taxable: false, pensionable: false, source: 'engine', origin: 'engine' },
+      ],
+      evidence: [
+        { figure: 'base_salary', amount: '2800.00', item_ids: ['i1'], item_codes: ['SALARY'] },
+        { figure: 'additional_earnings', amount: '200.00', item_ids: ['i2'], item_codes: ['BONUS'] },
+        { figure: 'gross_pay', amount: '3000.00', item_ids: ['i1', 'i2'], item_codes: ['SALARY', 'BONUS'] },
+        { figure: 'total_deductions', amount: '600.00', item_ids: ['i3'], item_codes: ['PAYE'] },
+        { figure: 'net_pay', amount: '2400.00', item_ids: ['i1', 'i2', 'i3'], item_codes: ['SALARY', 'BONUS', 'PAYE'] },
       ],
     },
   ],
@@ -110,6 +120,17 @@ describe('PayRunDetailComponent', () => {
     expect(text).toContain('Monthly period 3, tax year 2026');
     expect(text).toContain('Ada Lovelace');
     expect(text).toContain('Entry 1');
+  });
+
+  it('shows the evidence behind each employee pay line when expanded', () => {
+    const fixture = create();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).not.toContain('Manual adjustment');
+
+    el.querySelector<HTMLButtonElement>('pf-pay-run-lines tbody button')!.click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('How each figure is made up');
+    expect(el.textContent).toContain('Manual adjustment');
   });
 
   it('shows every ledger hash in full, never truncated', () => {
