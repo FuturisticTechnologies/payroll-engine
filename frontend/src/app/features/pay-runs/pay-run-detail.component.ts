@@ -32,6 +32,7 @@ import { PayRunSummaryComponent } from './pay-run-summary.component';
       } @else if (run(); as r) {
         <header>
           <h1>Pay run: period {{ r.pay_period.period_number }}, {{ r.pay_period.tax_year }}</h1>
+          <a [routerLink]="['/pay-runs', r.id, 'reconciliation']">Reconciliation report</a>
         </header>
         <pf-pay-run-summary [run]="r" [frequencies]="frequencies()" [statuses]="statuses()" />
         <pf-pay-run-lines [lines]="r.lines" />
