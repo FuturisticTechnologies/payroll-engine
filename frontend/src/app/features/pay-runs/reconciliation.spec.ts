@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl } from '@angular/forms';
 
+import { filenameFromDisposition, readBlobError } from '../../core/api/blob-error';
 import {
   EXPORT_REFUSED_MESSAGE,
   exportErrorMessage,
@@ -39,5 +40,30 @@ describe('reconciliation helpers', () => {
     expect(message).toContain(EXPORT_REFUSED_MESSAGE);
     expect(message).toContain('gross_pay does not tie back');
     expect(exportErrorMessage(new HttpErrorResponse({ status: 0 }))).not.toContain('refused');
+  });
+});
+
+describe('download error helpers', () => {
+  it('reads the JSON error out of a Blob body', async () => {
+    const blobError = new HttpErrorResponse({
+      status: 409,
+      error: new Blob([JSON.stringify({ detail: 'does not tie back' })], { type: 'application/json' }),
+    });
+    const parsed = (await readBlobError(blobError)) as HttpErrorResponse;
+    expect(parsed.status).toBe(409);
+    expect(parsed.error).toEqual({ detail: 'does not tie back' });
+  });
+
+  it('leaves other errors untouched', async () => {
+    const plain = new HttpErrorResponse({ status: 500, error: { detail: 'x' } });
+    expect(await readBlobError(plain)).toBe(plain);
+  });
+
+  it('reads the file name from the Content-Disposition header', () => {
+    expect(filenameFromDisposition('attachment; filename="pay-run-1-reconciliation.csv"')).toBe(
+      'pay-run-1-reconciliation.csv',
+    );
+    expect(filenameFromDisposition(null)).toBeNull();
+    expect(filenameFromDisposition('attachment; filename="../../evil.csv"')).not.toContain('/');
   });
 });
