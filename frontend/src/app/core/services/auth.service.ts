@@ -32,6 +32,8 @@ export class AuthService {
   readonly authenticated = signal(this.hasCurrentStoredToken());
   /** True when the last sign-out was forced (expired token or 401), so login can explain why. */
   readonly sessionExpired = signal(false);
+  /** Permission codes granted at login; empty when signed out. */
+  readonly permissions = signal<string[]>(this.readStoredPermissions());
 
   token(): string | null {
     const token = localStorage.getItem(TOKEN_KEY);
@@ -43,6 +45,15 @@ export class AuthService {
       return null;
     }
     return token;
+  }
+
+  /** True when the signed-in user holds the permission code. */
+  can(permission: string): boolean {
+    return this.authenticated() && this.permissions().includes(permission);
+  }
+
+  canAny(permissions: readonly string[]): boolean {
+    return permissions.some((permission) => this.can(permission));
   }
 
   tenantId(): string | null {

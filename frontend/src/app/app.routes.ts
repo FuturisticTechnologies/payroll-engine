@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
 import { authGuard } from './core/guards/auth.guard';
+import { permissionGuard } from './core/guards/permission.guard';
 
 export const appRoutes: Routes = [
   {
@@ -18,6 +19,15 @@ export const appRoutes: Routes = [
   {
     path: 'employees',
     canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/access-denied/access-denied.component').then(
+        (m) => m.AccessDeniedComponent,
+      ),
+  },
+  {
+    path: 'employees',
+    canActivate: [permissionGuard],
+    data: { permission: 'employees:read' },
     loadComponent: () =>
       import('./features/employees/employees.component').then((m) => m.EmployeesComponent),
   },
