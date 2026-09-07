@@ -591,6 +591,7 @@ type AdjustmentForm = FormGroup<{
 })
 export class PayRunsComponent implements OnInit {
   private readonly api = inject(ApiService);
+  protected readonly auth = inject(AuthService);
 
   readonly employees = signal<Employee[]>([]);
   readonly payRuns = signal<PayRunSummary[]>([]);
