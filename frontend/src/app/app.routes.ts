@@ -17,7 +17,7 @@ export const appRoutes: Routes = [
       import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
   },
   {
-    path: 'employees',
+    path: 'access-denied',
     canActivate: [authGuard],
     loadComponent: () =>
       import('./features/access-denied/access-denied.component').then(
@@ -33,13 +33,15 @@ export const appRoutes: Routes = [
   },
   {
     path: 'framework',
-    canActivate: [authGuard],
+    canActivate: [permissionGuard],
+    data: { permission: 'employees:read' },
     loadComponent: () =>
       import('./features/framework/framework.component').then((m) => m.FrameworkComponent),
   },
   {
     path: 'pay-runs',
-    canActivate: [authGuard],
+    canActivate: [permissionGuard],
+    data: { permission: 'payroll:read' },
     loadComponent: () =>
       import('./features/pay-runs/pay-runs.component').then((m) => m.PayRunsComponent),
   },
