@@ -37,7 +37,6 @@ import { FieldErrorComponent, fieldHasError, focusFirstInvalid } from '../../sha
               type="email"
               formControlName="email"
               autocomplete="username"
-              autofocus
               [attr.aria-invalid]="invalid(form.controls.email) ? 'true' : null"
               [attr.aria-describedby]="invalid(form.controls.email) ? 'login-email-error' : null"
               aria-required="true"
