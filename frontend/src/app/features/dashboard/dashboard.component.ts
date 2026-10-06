@@ -1,19 +1,40 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Observable } from 'rxjs';
 
+import { toErrorMessage } from '../../core/errors/api-error';
 import {
   ApiService,
-  MilestoneInfo,
+  Employee,
   PayRunSummary,
   PayrollFramework,
   Tenant,
 } from '../../core/services/api.service';
-import { toErrorMessage } from '../../core/errors/api-error';
+import { AuthService } from '../../core/services/auth.service';
+import { CatalogLabelPipe, UkCurrencyPipe, UkDatePipe } from '../../shared/pipes';
+import { ErrorStateComponent, LoadingStateComponent } from '../../shared/states';
+
+/** Each widget loads on its own, so one failure never hides the others. */
+type Remote<T> =
+  | { state: 'loading' }
+  | { state: 'ready'; data: T }
+  | { state: 'error'; message: string };
+
+const EMPLOYEE_COUNT_LIMIT = 500;
 
 @Component({
   selector: 'pf-dashboard',
   standalone: true,
-  imports: [CommonModule],
+  imports: [
+    CommonModule,
+    RouterLink,
+    UkCurrencyPipe,
+    UkDatePipe,
+    CatalogLabelPipe,
+    LoadingStateComponent,
+    ErrorStateComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="pf-page">
@@ -124,6 +145,10 @@ import { toErrorMessage } from '../../core/errors/api-error';
 
       .pf-card--accent {
         border-top: 3px solid var(--pf-color-accent);
+      }
+
+      .pf-card--wide {
+        grid-column: 1 / -1;
       }
 
       .pf-card__headline {
