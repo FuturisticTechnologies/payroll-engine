@@ -47,54 +47,132 @@ const EMPLOYEE_COUNT_LIMIT = 500;
         </div>
       </header>
 
+      @if (!hasAnyWidget()) {
+        <p class="pf-muted pf-empty">
+          There is nothing to show here for your role yet. Use the menu to open the pages you can
+          access.
+        </p>
+      }
+
       <div class="pf-grid">
-        <article class="pf-card pf-card--accent">
-          <h3>Current milestone</h3>
-          @if (milestone(); as m) {
-            <p class="pf-card__headline">#{{ m.milestone }} - {{ m.title }}</p>
-            <p class="pf-muted">{{ m.period }} - {{ m.status }}</p>
-          } @else if (error()) {
-            <p class="pf-error">{{ error() }}</p>
-          } @else {
-            <p class="pf-muted">Loading...</p>
-          }
-        </article>
+        @if (auth.can('payroll:read')) {
+          <article class="pf-card pf-card--accent pf-card--wide" aria-labelledby="w-latest-run">
+            <h2 id="w-latest-run">Latest pay run</h2>
+            @switch (latestRun().state) {
+              @case ('loading') {
+                <pf-loading-state message="Loading latest pay run…" />
+              }
+              @case ('error') {
+                <pf-error-state
+                  title="Could not load the latest pay run"
+                  [message]="errorOf(latestRun())"
+                  (retry)="loadLatestRun()"
+                />
+              }
+              @default {
+                @if (runOf(latestRun()); as run) {
+                  <p class="pf-card__headline">
+                    {{ run.status | catalogLabel: framework()?.pay_run_statuses }}
+                    <span class="pf-muted">
+                      · calculated {{ run.calculated_at | ukDate: 'datetime' }}
+                    </span>
+                  </p>
+                  <dl class="pf-totals">
+                    <div>
+                      <dt>Gross</dt>
+                      <dd>{{ run.gross_earnings | ukCurrency: run.currency }}</dd>
+                    </div>
+                    <div>
+                      <dt>Deductions</dt>
+                      <dd>{{ run.total_deductions | ukCurrency: run.currency }}</dd>
+                    </div>
+                    <div>
+                      <dt>Net pay</dt>
+                      <dd>{{ run.net_pay | ukCurrency: run.currency }}</dd>
+                    </div>
+                    <div>
+                      <dt>Employees paid</dt>
+                      <dd>{{ run.employee_count }}</dd>
+                    </div>
+                  </dl>
+                } @else {
+                  <p class="pf-muted">No pay runs have been calculated yet.</p>
+                }
+                <a class="pf-link" routerLink="/pay-runs">View pay runs</a>
+              }
+            }
+          </article>
+        }
 
-        <article class="pf-card">
-          <h3>Tenants</h3>
-          <p class="pf-card__headline">{{ tenants().length }}</p>
-          <p class="pf-muted">Employer isolation, PAYE references and default pay frequency.</p>
-        </article>
+        @if (auth.can('employees:read')) {
+          <article class="pf-card" aria-labelledby="w-employees">
+            <h2 id="w-employees">Employees</h2>
+            @switch (employees().state) {
+              @case ('loading') {
+                <pf-loading-state message="Loading employees…" />
+              }
+              @case ('error') {
+                <pf-error-state
+                  title="Could not load employees"
+                  [message]="errorOf(employees())"
+                  (retry)="loadEmployees()"
+                />
+              }
+              @default {
+                <p class="pf-card__headline">{{ employeeCount() }}</p>
+                <p class="pf-muted">{{ employeeCountNote() }}</p>
+                <a class="pf-link" routerLink="/employees">View employees</a>
+              }
+            }
+          </article>
 
-        <article class="pf-card">
-          <h3>RBAC</h3>
-          <p class="pf-card__headline">{{ framework()?.roles?.length ?? 0 }} roles</p>
-          <p class="pf-muted">Tenant owner, payroll admin, viewer and self-service profiles.</p>
-        </article>
+          <article class="pf-card" aria-labelledby="w-setup">
+            <h2 id="w-setup">Pay frequencies</h2>
+            @switch (framework() === null ? (frameworkError() ? 'error' : 'loading') : 'ready') {
+              @case ('loading') {
+                <pf-loading-state message="Loading payroll setup…" />
+              }
+              @case ('error') {
+                <pf-error-state
+                  title="Could not load the payroll setup"
+                  [message]="frameworkError()!"
+                  (retry)="loadFramework()"
+                />
+              }
+              @default {
+                <ul class="pf-list">
+                  @for (frequency of framework()!.pay_frequencies; track frequency.code) {
+                    <li>{{ frequency.label }}</li>
+                  }
+                </ul>
+                <a class="pf-link" routerLink="/framework">View payroll framework</a>
+              }
+            }
+          </article>
+        }
 
-        <article class="pf-card">
-          <h3>Payroll framework</h3>
-          <p class="pf-card__headline">{{ framework()?.pay_frequencies?.length ?? 0 }} frequencies</p>
-          <p class="pf-muted">Weekly, fortnightly, four-weekly and monthly HMRC-ready setup.</p>
-        </article>
-
-        <article class="pf-card">
-          <h3>Payroll runs</h3>
-          <p class="pf-card__headline">{{ payRuns().length }} calculated</p>
-          <p class="pf-muted">Basic earnings, deductions, net pay and ledger evidence.</p>
-        </article>
-
-        <article class="pf-card">
-          <h3>Security hardening</h3>
-          <p class="pf-card__headline">Headers + CSRF</p>
-          <p class="pf-muted">CSP, HSTS, frame protection, content sniffing guard and CSRF gate.</p>
-        </article>
-
-        <article class="pf-card">
-          <h3>Idempotency</h3>
-          <p class="pf-card__headline">Create-safe API</p>
-          <p class="pf-muted">Employee, contract and payroll run creation support Idempotency-Key.</p>
-        </article>
+        @if (auth.can('tenants:manage')) {
+          <article class="pf-card" aria-labelledby="w-tenants">
+            <h2 id="w-tenants">Tenants</h2>
+            @switch (tenants().state) {
+              @case ('loading') {
+                <pf-loading-state message="Loading tenants…" />
+              }
+              @case ('error') {
+                <pf-error-state
+                  title="Could not load tenants"
+                  [message]="errorOf(tenants())"
+                  (retry)="loadTenants()"
+                />
+              }
+              @default {
+                <p class="pf-card__headline">{{ tenantCount() }}</p>
+                <p class="pf-muted">Employer tenants you manage.</p>
+                <a class="pf-link" routerLink="/framework">View tenants</a>
+              }
+            }
+          </article>
+        }
       </div>
     </section>
   `,
@@ -154,6 +232,47 @@ const EMPLOYEE_COUNT_LIMIT = 500;
       .pf-card__headline {
         margin: 0 0 4px;
         font-size: 18px;
+        font-weight: 600;
+      }
+
+      .pf-card__headline .pf-muted {
+        font-size: 13px;
+        font-weight: 400;
+      }
+
+      .pf-totals {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: 10px;
+        margin: 12px 0;
+
+        div {
+          border: 1px solid var(--pf-color-border);
+          border-radius: var(--pf-radius);
+          padding: 10px;
+        }
+
+        dt {
+          color: var(--pf-color-ink-muted);
+          font-size: 11px;
+          text-transform: uppercase;
+        }
+
+        dd {
+          margin: 4px 0 0;
+          font-weight: 600;
+        }
+      }
+
+      .pf-list {
+        margin: 0 0 8px;
+        padding-left: 18px;
+      }
+
+      .pf-link {
+        display: inline-block;
+        margin-top: 8px;
+        font-size: 13px;
         font-weight: 600;
       }
     `,
