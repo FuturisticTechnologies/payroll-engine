@@ -188,14 +188,13 @@ const EMPLOYEE_COUNT_LIMIT = 500;
         margin: 0;
       }
 
-      .pf-error {
-        color: var(--pf-color-danger);
-        margin: 8px 0 0;
+      .pf-empty {
+        margin-top: 24px;
       }
 
       .pf-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
         gap: 16px;
         margin-top: 24px;
       }
@@ -207,7 +206,7 @@ const EMPLOYEE_COUNT_LIMIT = 500;
         padding: 18px 20px;
         box-shadow: var(--pf-shadow);
 
-        h3 {
+        h2 {
           margin: 0 0 8px;
           font-size: 12px;
           font-weight: 600;
@@ -325,9 +324,45 @@ export class DashboardComponent implements OnInit {
     return value.state === 'ready' ? value.data : null;
   }
 
-    this.api.listPayRuns().subscribe({
-      next: (runs) => this.payRuns.set(runs),
-      error: (err) => this.error.set(toErrorMessage(err, 'Could not load payroll runs')),
+  errorOf(value: Remote<unknown>): string {
+    return value.state === 'error' ? value.message : '';
+  }
+
+  employeeCount(): string {
+    const value = this.employees();
+    if (value.state !== 'ready') {
+      return '';
+    }
+    return value.data.length >= EMPLOYEE_COUNT_LIMIT
+      ? `${EMPLOYEE_COUNT_LIMIT}+`
+      : String(value.data.length);
+  }
+
+  employeeCountNote(): string {
+    const value = this.employees();
+    if (value.state !== 'ready') {
+      return '';
+    }
+    return value.data.length >= EMPLOYEE_COUNT_LIMIT
+      ? `Showing the first ${EMPLOYEE_COUNT_LIMIT} employees.`
+      : 'Employees on this tenant.';
+  }
+
+  tenantCount(): number {
+    const value = this.tenants();
+    return value.state === 'ready' ? value.data.length : 0;
+  }
+
+  private load<TSource, TData>(
+    source: Observable<TSource>,
+    target: { set(value: Remote<TData>): void },
+    fallback: string,
+    pick: (value: TSource) => TData,
+  ): void {
+    target.set({ state: 'loading' });
+    source.subscribe({
+      next: (value) => target.set({ state: 'ready', data: pick(value) }),
+      error: (err) => target.set({ state: 'error', message: toErrorMessage(err, fallback) }),
     });
   }
 }
