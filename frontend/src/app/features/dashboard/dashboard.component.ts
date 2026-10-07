@@ -39,12 +39,8 @@ const EMPLOYEE_COUNT_LIMIT = 500;
   template: `
     <section class="pf-page">
       <header class="pf-page__header">
-        <div>
-          <h1>Payroll control room</h1>
-          <p class="pf-muted">
-            UK-compliant payroll platform with Milestone 3 payroll calculations enabled.
-          </p>
-        </div>
+        <h1>Payroll control room</h1>
+        <p class="pf-muted">Live overview of your payroll.</p>
       </header>
 
       @if (!hasAnyWidget()) {
@@ -280,28 +276,54 @@ const EMPLOYEE_COUNT_LIMIT = 500;
 })
 export class DashboardComponent implements OnInit {
   private readonly api = inject(ApiService);
+  protected readonly auth = inject(AuthService);
 
-  readonly milestone = signal<MilestoneInfo | null>(null);
-  readonly tenants = signal<Tenant[]>([]);
+  readonly latestRun = signal<Remote<PayRunSummary | null>>({ state: 'loading' });
+  readonly employees = signal<Remote<Employee[]>>({ state: 'loading' });
+  readonly tenants = signal<Remote<Tenant[]>>({ state: 'loading' });
   readonly framework = signal<PayrollFramework | null>(null);
-  readonly payRuns = signal<PayRunSummary[]>([]);
-  readonly error = signal<string | null>(null);
+  readonly frameworkError = signal<string | null>(null);
 
   ngOnInit(): void {
-    this.api.milestone().subscribe({
-      next: (m) => this.milestone.set(m),
-      error: (err) => this.error.set(toErrorMessage(err, 'Could not load milestone information')),
-    });
+    if (this.auth.can('payroll:read')) {
+      this.loadLatestRun();
+    }
+    if (this.auth.can('employees:read')) {
+      this.loadEmployees();
+      this.loadFramework();
+    }
+    if (this.auth.can('tenants:manage')) {
+      this.loadTenants();
+    }
+  }
 
-    this.api.listTenants().subscribe({
-      next: (tenants) => this.tenants.set(tenants),
-      error: (err) => this.error.set(toErrorMessage(err, 'Could not load tenants')),
-    });
+  hasAnyWidget(): boolean {
+    return this.auth.canAny(['payroll:read', 'employees:read', 'tenants:manage']);
+  }
 
+  loadLatestRun(): void {
+    this.load(this.api.listPayRuns(1), this.latestRun, 'Could not load pay runs', (runs) => runs[0] ?? null);
+  }
+
+  loadEmployees(): void {
+    this.load(this.api.listEmployees(EMPLOYEE_COUNT_LIMIT), this.employees, 'Could not load employees', (e) => e);
+  }
+
+  loadTenants(): void {
+    this.load(this.api.listTenants(), this.tenants, 'Could not load tenants', (t) => t);
+  }
+
+  loadFramework(): void {
+    this.frameworkError.set(null);
     this.api.framework().subscribe({
       next: (framework) => this.framework.set(framework),
       error: (err) => this.error.set(toErrorMessage(err, 'Could not load the payroll framework')),
     });
+  }
+
+  runOf(value: Remote<PayRunSummary | null>): PayRunSummary | null {
+    return value.state === 'ready' ? value.data : null;
+  }
 
     this.api.listPayRuns().subscribe({
       next: (runs) => this.payRuns.set(runs),
