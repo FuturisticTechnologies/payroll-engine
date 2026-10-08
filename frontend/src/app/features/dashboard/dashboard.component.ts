@@ -316,7 +316,8 @@ export class DashboardComponent implements OnInit {
     this.frameworkError.set(null);
     this.api.framework().subscribe({
       next: (framework) => this.framework.set(framework),
-      error: (err) => this.error.set(toErrorMessage(err, 'Could not load the payroll framework')),
+      error: (err) =>
+        this.frameworkError.set(toErrorMessage(err, 'Could not load the payroll framework')),
     });
   }
 
