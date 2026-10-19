@@ -12,6 +12,10 @@ export function validationMessage(control: AbstractControl | null | undefined, l
   if (!errors) {
     return null;
   }
+  // A message set by the server (e.g. duplicate value) via control.setErrors({ server: '...' }).
+  if (typeof errors['server'] === 'string') {
+    return errors['server'];
+  }
   if (errors['required']) {
     return `${label} is required.`;
   }
@@ -23,6 +27,9 @@ export function validationMessage(control: AbstractControl | null | undefined, l
   }
   if (errors['maxlength']) {
     return `${label} must be at most ${errors['maxlength'].requiredLength} characters.`;
+  }
+  if (errors['pattern']) {
+    return `${label} is not in the expected format.`;
   }
   if (errors['min']) {
     return `${label} must be at least ${errors['min'].min}.`;

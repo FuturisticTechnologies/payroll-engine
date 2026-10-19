@@ -48,6 +48,16 @@ export interface Tenant {
   updated_at: string;
 }
 
+export interface TenantCreate {
+  name: string;
+  legal_name: string;
+  slug: string;
+  company_registration_number?: string | null;
+  paye_reference?: string | null;
+  accounts_office_reference?: string | null;
+  default_pay_frequency: string;
+}
+
 export interface PayFrequency {
   code: string;
   label: string;
@@ -221,6 +231,12 @@ export class ApiService {
 
   getPayRun(id: string): Observable<PayRun> {
     return this.http.get<PayRun>(apiUrl(`pay-runs/${id}`));
+  }
+
+  createTenant(payload: TenantCreate, idempotencyKey: string): Observable<Tenant> {
+    return this.http.post<Tenant>(apiUrl('tenants'), payload, {
+      headers: { 'Idempotency-Key': idempotencyKey },
+    });
   }
 
   createPayRun(payload: PayRunCreate, idempotencyKey: string): Observable<PayRun> {
