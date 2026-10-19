@@ -3,12 +3,21 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 
 import { ApiService, PayrollFramework, Tenant } from '../../core/services/api.service';
 import { toErrorMessage } from '../../core/errors/api-error';
+import { AuthService } from '../../core/services/auth.service';
 import { CatalogLabelPipe } from '../../shared/pipes';
+import { ErrorStateComponent, LoadingStateComponent } from '../../shared/states';
+import { TenantFormComponent } from './tenant-form.component';
 
 @Component({
   selector: 'pf-framework',
   standalone: true,
-  imports: [CommonModule, CatalogLabelPipe],
+  imports: [
+    CommonModule,
+    CatalogLabelPipe,
+    ErrorStateComponent,
+    LoadingStateComponent,
+    TenantFormComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="pf-page">
@@ -19,15 +28,23 @@ import { CatalogLabelPipe } from '../../shared/pipes';
         </div>
       </header>
 
-      @if (error()) {
-        <div class="pf-panel pf-panel--error">
-          <strong>Framework unavailable</strong>
-          <p>{{ error() }}</p>
-        </div>
-      } @else if (!framework()) {
-        <p class="pf-muted">Loading...</p>
-      } @else {
-        @if (tenants().length > 0) {
+      @if (auth.can('tenants:manage')) {
+        <section aria-label="Employer tenants">
+          @if (tenantsError()) {
+            <pf-error-state
+              title="Could not load tenants"
+              [message]="tenantsError()!"
+              (retry)="loadTenants()"
+            />
+          } @else if (tenantsLoading()) {
+            <pf-loading-state message="Loading tenants…" />
+          }
+
+          @if (framework(); as fw) {
+            <pf-tenant-form [payFrequencies]="fw.pay_frequencies" (created)="onTenantCreated($event)" />
+          }
+
+          @if (tenants().length > 0) {
           <div class="pf-panel">
             <h2>Employer tenants</h2>
             <div class="pf-tenant-grid">
@@ -48,8 +65,19 @@ import { CatalogLabelPipe } from '../../shared/pipes';
               }
             </div>
           </div>
-        }
+          }
+        </section>
+      }
 
+      @if (frameworkError()) {
+        <pf-error-state
+          title="Payroll framework unavailable"
+          [message]="frameworkError()!"
+          (retry)="loadFramework()"
+        />
+      } @else if (!framework()) {
+        <pf-loading-state message="Loading payroll framework…" />
+      } @else {
         <div class="pf-framework-grid">
           <article class="pf-panel">
             <h2>Pay frequencies</h2>
@@ -140,11 +168,6 @@ import { CatalogLabelPipe } from '../../shared/pipes';
         border-radius: var(--pf-radius);
         padding: 18px 20px;
         box-shadow: var(--pf-shadow);
-      }
-
-      .pf-panel--error {
-        border-left: 4px solid var(--pf-color-danger);
-        color: var(--pf-color-danger);
       }
 
       .pf-framework-grid {
@@ -280,6 +303,7 @@ import { CatalogLabelPipe } from '../../shared/pipes';
 })
 export class FrameworkComponent implements OnInit {
   private readonly api = inject(ApiService);
+  protected readonly auth = inject(AuthService);
 
   readonly tenants = signal<Tenant[]>([]);
   readonly framework = signal<PayrollFramework | null>(null);
@@ -291,9 +315,30 @@ export class FrameworkComponent implements OnInit {
       error: (err) => this.error.set(toErrorMessage(err, 'Could not load tenants')),
     });
 
+  loadFramework(): void {
+    this.frameworkError.set(null);
     this.api.framework().subscribe({
       next: (framework) => this.framework.set(framework),
       error: (err) => this.error.set(toErrorMessage(err, 'Could not load the payroll framework')),
     });
+  }
+
+  loadTenants(): void {
+    this.tenantsLoading.set(true);
+    this.tenantsError.set(null);
+    this.api.listTenants().subscribe({
+      next: (tenants) => {
+        this.tenants.set(tenants);
+        this.tenantsLoading.set(false);
+      },
+      error: (err) => {
+        this.tenantsError.set(toErrorMessage(err, 'Could not load tenants'));
+        this.tenantsLoading.set(false);
+      },
+    });
+  }
+
+  onTenantCreated(tenant: Tenant): void {
+    this.tenants.update((list) => [tenant, ...list]);
   }
 }
