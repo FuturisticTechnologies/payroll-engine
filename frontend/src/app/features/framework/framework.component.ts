@@ -306,20 +306,25 @@ export class FrameworkComponent implements OnInit {
   protected readonly auth = inject(AuthService);
 
   readonly tenants = signal<Tenant[]>([]);
+  readonly tenantsLoading = signal(false);
+  readonly tenantsError = signal<string | null>(null);
   readonly framework = signal<PayrollFramework | null>(null);
-  readonly error = signal<string | null>(null);
+  readonly frameworkError = signal<string | null>(null);
 
   ngOnInit(): void {
-    this.api.listTenants().subscribe({
-      next: (tenants) => this.tenants.set(tenants),
-      error: (err) => this.error.set(toErrorMessage(err, 'Could not load tenants')),
-    });
+    this.loadFramework();
+    // Tenant data needs tenants:manage; without it the catalogue still shows.
+    if (this.auth.can('tenants:manage')) {
+      this.loadTenants();
+    }
+  }
 
   loadFramework(): void {
     this.frameworkError.set(null);
     this.api.framework().subscribe({
       next: (framework) => this.framework.set(framework),
-      error: (err) => this.error.set(toErrorMessage(err, 'Could not load the payroll framework')),
+      error: (err) =>
+        this.frameworkError.set(toErrorMessage(err, 'Could not load the payroll framework')),
     });
   }
 
