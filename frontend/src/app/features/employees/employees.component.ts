@@ -83,6 +83,28 @@ import { CatalogLabelPipe, UkDatePipe } from '../../shared/pipes';
         margin: 0 0 4px;
       }
 
+      .pf-page__header {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        align-items: flex-start;
+      }
+
+      .pf-primary {
+        border: 0;
+        border-radius: var(--pf-radius);
+        background: var(--pf-color-primary);
+        color: #fff;
+        padding: 10px 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .pf-notice {
+        margin: 16px 0 0;
+        color: #08745f;
+      }
+
       .pf-muted {
         color: var(--pf-color-ink-muted);
         margin: 0;

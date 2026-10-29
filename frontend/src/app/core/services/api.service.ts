@@ -34,6 +34,18 @@ export interface Employee {
   updated_at: string;
 }
 
+export interface EmployeeCreate {
+  employee_number?: string | null;
+  first_name: string;
+  last_name: string;
+  email: string;
+  national_insurance_number: string;
+  tax_code: string;
+  ni_category: string;
+  employment_start_date: string;
+  job_title?: string | null;
+}
+
 export interface Tenant {
   id: string;
   name: string;
@@ -231,6 +243,12 @@ export class ApiService {
 
   getPayRun(id: string): Observable<PayRun> {
     return this.http.get<PayRun>(apiUrl(`pay-runs/${id}`));
+  }
+
+  createEmployee(payload: EmployeeCreate, idempotencyKey: string): Observable<Employee> {
+    return this.http.post<Employee>(apiUrl('employees'), payload, {
+      headers: { 'Idempotency-Key': idempotencyKey },
+    });
   }
 
   createTenant(payload: TenantCreate, idempotencyKey: string): Observable<Tenant> {
