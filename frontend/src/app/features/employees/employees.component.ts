@@ -182,6 +182,7 @@ import { EmployeeFormComponent } from './employee-form.component';
 })
 export class EmployeesComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
 
   readonly employees = signal<Employee[]>([]);
   readonly loading = signal(true);
@@ -194,6 +195,37 @@ export class EmployeesComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+  }
+
+  canCreate(): boolean {
+    return this.auth.can('employees:write');
+  }
+
+  openForm(): void {
+    this.notice.set(null);
+    this.showForm.set(true);
+    if (this.niCategories() === null) {
+      this.loadCategories();
+    }
+  }
+
+  closeForm(): void {
+    this.showForm.set(false);
+  }
+
+  loadCategories(): void {
+    this.frameworkError.set(null);
+    this.api.framework().subscribe({
+      next: (framework) => this.niCategories.set(framework.ni_categories),
+      error: (err) =>
+        this.frameworkError.set(toErrorMessage(err, 'Could not load the NI categories')),
+    });
+  }
+
+  onCreated(employee: Employee): void {
+    this.employees.update((list) => [employee, ...list]);
+    this.showForm.set(false);
+    this.notice.set(`${employee.first_name} ${employee.last_name} was added.`);
   }
 
   load(): void {
