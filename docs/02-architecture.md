@@ -113,6 +113,9 @@ auditable request/response records.
 | Staging | HMRC test and UAT rehearsal | Isolated production-like environment |
 | Production | Live payroll service | Multi-AZ managed infrastructure |
 
+Code moves through these environments only via the gated promotion flow in
+`07-deployment.md`, Section 1.1.
+
 ## 6. Cross-Cutting Concerns
 
 | Concern | Mechanism |
@@ -128,6 +131,8 @@ auditable request/response records.
 | Secrets | Vault or cloud KMS, never committed |
 | Metrics | Prometheus planned in M12 |
 | Tracing | OpenTelemetry planned in M12 |
+| Alerting | Planned in M12 (`07-deployment.md`, Section 7) |
+| Backup and recovery | Postgres PITR with WAL archiving; RTO 1 h, RPO 15 min (`07-deployment.md`, Section 8; `handbook/backup-restore-runbook.md`) |
 
 ## 7. Technology Justification
 
