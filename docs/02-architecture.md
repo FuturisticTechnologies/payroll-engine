@@ -6,8 +6,9 @@
 2. Strict types end to end. Pydantic validates the edge, SQLAlchemy maps
    persistence and TypeScript types the UI.
 3. Async by default. FastAPI uses async SQLAlchemy sessions for runtime I/O.
-4. Immutable audit posture. Data mutations are designed to emit append-only
-   audit events as the domain layer matures.
+4. Immutable audit posture. Data mutations emit events to `audit_logs`, which is
+   modelled as append-only (see `03-data-model.md`, Section 9). The database
+   trigger that enforces this is planned, not yet in place.
 5. Stateless compute, stateful storage. Durable state lives in Postgres and
    future object storage.
 6. Twelve-factor configuration. Environment-specific values come from env vars.
@@ -70,6 +71,10 @@ background jobs.
   and tenant row-level security policies.
 - `20260601_0003` creates pay periods, payroll runs, line items and immutable
   payroll ledger entries.
+- Every table holding employer data carries a non-null `tenant_id` with an RLS
+  policy, except `audit_logs` (gap, see `03-data-model.md`, Section 8).
+- Reference data uses `valid_from` / `valid_to` effective dating (see
+  `03-data-model.md`, Section 10).
 - Monetary values use fixed-precision `NUMERIC`, never floats.
 
 ### 3.4 Cache and Queue - Redis 7
@@ -116,7 +121,9 @@ auditable request/response records.
 | Logging | `structlog` with request ID context |
 | Security headers | FastAPI middleware |
 | Idempotency | `idempotency_keys` table |
-| Tenant isolation | `tenant_id` plus Postgres RLS |
+| Tenant isolation | `tenant_id` plus Postgres RLS (matrix in `03-data-model.md`, Section 8) |
+| Effective dating | `valid_from` / `valid_to` on reference data (`03-data-model.md`, Section 10) |
+| Audit log | Append-only design for `audit_logs` (`03-data-model.md`, Section 9); trigger pending |
 | Payroll ledger | Append-only `payroll_ledger_entries` hash chain |
 | Secrets | Vault or cloud KMS, never committed |
 | Metrics | Prometheus planned in M12 |
