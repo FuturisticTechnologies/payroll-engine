@@ -200,3 +200,185 @@ def test_pay_run_rejects_invalid_period_for_frequency(
     response = client.post("/api/v1/pay-runs", json=payload, headers=auth_headers)
     assert response.status_code == 422
     assert "period_number cannot exceed 12" in response.text
+
+
+# --- SNOV-351: employee-level run lines and line-item evidence --------------
+
+# 2028-2039 is clear of 2026 and the 2040-2099 ranges used above, so these
+# tests cannot collide with them on a pay period.
+_SN351_TAX_YEARS = iter(range(2028, 2040))
+
+_FIGURES = {"base_salary", "additional_earnings", "gross_pay", "total_deductions", "net_pay"}
+
+
+def _calculate(
+    client: TestClient,
+    auth_headers: dict[str, str],
+    payload: dict[str, object],
+) -> dict:
+    response = client.post(
+        "/api/v1/pay-runs",
+        json=payload,
+        headers=auth_headers | {"Idempotency-Key": f"sn351-{uuid4()}"},
+    )
+    assert response.status_code == 201, response.text
+    fetched = client.get(f"/api/v1/pay-runs/{response.json()['id']}", headers=auth_headers)
+    assert fetched.status_code == 200
+    return fetched.json()
+
+
+def test_every_figure_on_a_line_traces_to_at_least_one_item(
+    client: TestClient,
+    auth_headers: dict[str, str],
+) -> None:
+    employee = _create_employee_with_contract(client, auth_headers)
+    payload = _pay_run_payload(employee["id"], next(_SN351_TAX_YEARS))
+
+    line = _calculate(client, auth_headers, payload)["lines"][0]
+
+    traces = {trace["figure"]: trace for trace in line["evidence"]}
+    assert set(traces) == _FIGURES
+    for figure, trace in traces.items():
+        assert trace["item_ids"], f"{figure} has no line item behind it"
+    assert line["reconciled"] is True
+
+
+def test_zero_figures_are_evidenced_by_engine_items_not_left_empty(
+    client: TestClient,
+    auth_headers: dict[str, str],
+) -> None:
+    employee = _create_employee_with_contract(client, auth_headers)
+    payload = _pay_run_payload(employee["id"], next(_SN351_TAX_YEARS))
+    payload["adjustments"] = []
+
+    line = _calculate(client, auth_headers, payload)["lines"][0]
+
+    codes = {item["code"]: item for item in line["items"]}
+    assert codes["NIL_EARNINGS"]["origin"] == "engine"
+    assert codes["NIL_DEDUCTIONS"]["origin"] == "engine"
+    assert Decimal(str(codes["NIL_DEDUCTIONS"]["amount"])) == Decimal("0.00")
+    assert line["reconciled"] is True
+    assert all(trace["item_ids"] for trace in line["evidence"])
+
+
+def test_each_item_names_its_origin(
+    client: TestClient,
+    auth_headers: dict[str, str],
+) -> None:
+    employee = _create_employee_with_contract(client, auth_headers)
+    payload = _pay_run_payload(employee["id"], next(_SN351_TAX_YEARS))
+
+    line = _calculate(client, auth_headers, payload)["lines"][0]
+
+    origins = {item["code"]: item["origin"] for item in line["items"]}
+    assert origins == {
+        "BASIC": "contract",
+        "BONUS": "manual_adjustment",
+        "ADVANCE": "manual_adjustment",
+    }
+    allowed = {"contract", "manual_adjustment", "engine"}
+    assert all(item["origin"] in allowed for item in line["items"])
+
+
+def test_line_items_sum_to_the_line_totals(
+    client: TestClient,
+    auth_headers: dict[str, str],
+) -> None:
+    employee = _create_employee_with_contract(client, auth_headers)
+    payload = _pay_run_payload(employee["id"], next(_SN351_TAX_YEARS))
+
+    line = _calculate(client, auth_headers, payload)["lines"][0]
+
+    earnings = sum(
+        Decimal(str(item["amount"])) for item in line["items"] if item["item_type"] == "earning"
+    )
+    deductions = sum(
+        Decimal(str(item["amount"])) for item in line["items"] if item["item_type"] == "deduction"
+    )
+    assert earnings == Decimal(str(line["gross_pay"]))
+    assert deductions == Decimal(str(line["total_deductions"]))
+    assert Decimal(str(line["gross_pay"])) - Decimal(str(line["total_deductions"])) == Decimal(
+        str(line["net_pay"])
+    )
+
+
+def test_a_manual_adjustment_using_the_basic_code_is_not_mistaken_for_salary(
+    client: TestClient,
+    auth_headers: dict[str, str],
+) -> None:
+    """Classification is by origin, not code. A manual item called BASIC is still manual."""
+    employee = _create_employee_with_contract(client, auth_headers)
+    payload = _pay_run_payload(employee["id"], next(_SN351_TAX_YEARS))
+    payload["adjustments"] = [
+        {
+            "employee_id": employee["id"],
+            "item_type": "earning",
+            "code": "BASIC",
+            "description": "Trap: manual item with the salary code",
+            "amount": "100.00",
+        }
+    ]
+
+    line = _calculate(client, auth_headers, payload)["lines"][0]
+
+    trace = {t["figure"]: t for t in line["evidence"]}
+    assert Decimal(str(trace["base_salary"]["amount"])) == Decimal(str(line["base_salary"]))
+    manual_ids = {i["id"] for i in line["items"] if i["origin"] == "manual_adjustment"}
+    assert manual_ids
+    assert not manual_ids & set(trace["base_salary"]["item_ids"])
+    assert manual_ids <= set(trace["additional_earnings"]["item_ids"])
+
+
+def test_reconciliation_refuses_a_line_whose_items_disagree() -> None:
+    from decimal import Decimal
+    from uuid import uuid4 as _uuid4
+
+    from app.core.payroll_engine import _assert_reconciles
+    from app.models.payroll import PayrollLineItem, PayrollRunLine
+
+    line = PayrollRunLine(
+        employee_number="E1",
+        gross_pay=Decimal("1000.00"),
+        total_deductions=Decimal("0.00"),
+        net_pay=Decimal("1000.00"),
+    )
+    items = [
+        PayrollLineItem(
+            item_type="earning", code="BASIC", amount=Decimal("900.00"), source="contract",
+            description="x", taxable=True, pensionable=True, id=_uuid4(),
+        )
+    ]
+    import pytest as _pytest
+
+    with _pytest.raises(ValueError, match="does not reconcile"):
+        _assert_reconciles(line, items)
+
+
+def test_evidence_marks_a_line_unreconciled_when_a_figure_has_no_item() -> None:
+    from decimal import Decimal
+    from uuid import uuid4 as _uuid4
+
+    from app.core.payroll_engine import build_line_evidence
+    from app.models.payroll import PayrollLineItem, PayrollRunLine
+
+    line = PayrollRunLine(
+        base_salary=Decimal("500.00"),
+        additional_earnings=Decimal("0.00"),
+        gross_pay=Decimal("500.00"),
+        total_deductions=Decimal("0.00"),
+        net_pay=Decimal("500.00"),
+    )
+    items = [
+        PayrollLineItem(
+            item_type="earning", code="BASIC", amount=Decimal("500.00"), source="contract",
+            description="Base", taxable=True, pensionable=True, id=_uuid4(),
+        )
+    ]
+
+    traces, reconciled = build_line_evidence(line, items)
+
+    by_figure = {t.figure: t for t in traces}
+    assert by_figure["base_salary"].item_ids
+    assert by_figure["additional_earnings"].item_ids == []
+    assert by_figure["total_deductions"].item_ids == []
+    assert reconciled is False
