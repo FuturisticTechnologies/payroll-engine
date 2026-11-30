@@ -28,6 +28,7 @@ five-minute round trip into a five-second one.
 | Backend tests | `pytest` | **Yes** | Needs a database from M2 |
 | Settings validation | `pytest tests/test_settings.py` | **Yes** | No database needed. `make settings-check` also runs the mutation check (SNOV-334) |
 | Migrations apply | `alembic upgrade head` | **Yes** | Run against a clean database |
+| Migration round trip | `alembic downgrade base` then `alembic upgrade head` | **Yes** | `make migrate-roundtrip`; SNOV-324 |
 | Frontend lint | `npm run lint` | **Yes** | |
 | Frontend tests | `npm test` | **Yes** | Headless Chrome |
 | Dependency scan | `ci-security.yml` | No | Report-only until M12 |
