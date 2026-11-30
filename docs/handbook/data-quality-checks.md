@@ -76,6 +76,20 @@ started by hand from the Actions tab.
 Each run uploads both reports as an artifact, kept for 90 days, and writes the
 Markdown to the run's summary page.
 
+Runs are queued, never run in parallel: a concurrency group per branch with
+`cancel-in-progress` off. A cancelled run would leave a partial report that
+looks finished.
+
+## 5a. Tests
+
+- `tests/test_data_quality.py` and `tests/test_data_quality_reports.py` run on
+  SQLite on every PR, and seed violations to prove each check fails.
+- `tests/test_data_quality_postgres.py` runs on the Postgres service in CI. It
+  proves a restricted role is refused, and that a violation written to a real
+  database is reported.
+- `tests/test_data_quality_workflow.py` pins the schedule, the failure
+  behaviour, the migration guard and the concurrency group.
+
 ## 6. When a check fails
 
 1. Read the sample IDs in the report. Each is `table:id`, or a label such as

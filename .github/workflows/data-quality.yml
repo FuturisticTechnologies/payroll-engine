@@ -23,6 +23,12 @@ on:
 permissions:
   contents: read
 
+# Never two runs against the same database at once. A second run waits for the
+# first to finish, so two reports never race on one environment.
+concurrency:
+  group: data-quality-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   data-quality:
     name: Run data-quality checks
