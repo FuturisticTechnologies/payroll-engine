@@ -41,8 +41,8 @@ m2-check: ## M2 regression pack (tenancy, RBAC, idempotency), as CI runs it (SNO
 backend-lint: ## Ruff (blocking) + mypy (non-blocking), as CI runs them
 	docker compose exec backend sh -c "ruff check app tests && { mypy app || echo 'mypy reported errors (non-blocking, as in CI)'; }"
 
-dq-check: ## Tenant-isolation data-quality checks against DATABASE_URL_SYNC (SNOV-346)
-	docker compose exec backend python scripts/run_data_quality.py --environment local
+rbac-matrix: ## Regenerate the RBAC evidence document from the catalog (SNOV-359)
+	cd backend && python scripts/export_rbac_matrix.py
 
 migrate: ## Apply database migrations
 	docker compose exec backend alembic upgrade head
