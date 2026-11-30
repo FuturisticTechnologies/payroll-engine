@@ -41,6 +41,9 @@ backend-lint: ## Ruff (blocking) + mypy (non-blocking), as CI runs them
 migrate: ## Apply database migrations
 	docker compose exec backend alembic upgrade head
 
+migrate-roundtrip: ## Downgrade to base and re-apply head, as the CI round-trip step does
+	docker compose exec backend sh -c "alembic downgrade base && alembic upgrade head"
+
 revision: ## Create a new auto-generated migration (msg=...)
 	docker compose exec backend alembic revision --autogenerate -m "$(msg)"
 

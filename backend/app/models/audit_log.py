@@ -3,6 +3,10 @@
 Inserted by service-level code whenever a domain event occurs. Never updated
 or deleted. Used for compliance (UK GDPR, HMRC investigation support) and
 forensic analysis.
+
+Enforced in the database by migration ``20260602_0004``: the ``payroll_app``
+role has only SELECT and INSERT, and a BEFORE UPDATE / DELETE / TRUNCATE trigger
+rejects every change, including from the table owner.
 """
 from __future__ import annotations
 

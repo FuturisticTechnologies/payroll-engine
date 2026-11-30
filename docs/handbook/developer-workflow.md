@@ -27,6 +27,7 @@ five-minute round trip into a five-second one.
 | Backend types | `mypy app` | Not in M1 | Strict gate from M2 onward |
 | Backend tests | `pytest` | **Yes** | Needs a database from M2 |
 | Migrations apply | `alembic upgrade head` | **Yes** | Run against a clean database |
+| Migration round trip | `alembic downgrade base` then `alembic upgrade head` | **Yes** | `make migrate-roundtrip`; SNOV-324 |
 | Frontend lint | `npm run lint` | **Yes** | |
 | Frontend tests | `npm test` | **Yes** | Headless Chrome |
 | Dependency scan | `ci-security.yml` | No | Report-only until M12 |
