@@ -1,6 +1,7 @@
 """Milestone 2 payroll framework reference data."""
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
 DEFAULT_TENANT_ID = UUID("00000000-0000-4000-8000-000000000001")
@@ -16,7 +17,7 @@ DEFAULT_TENANT = {
     "status": "active",
 }
 
-PAY_FREQUENCIES = [
+PAY_FREQUENCIES: list[dict[str, Any]] = [
     {
         "code": "weekly",
         "label": "Weekly",
@@ -136,6 +137,22 @@ ROLE_PERMISSION_CODES = {
     "employee_self_service": ["employees:read"],
 }
 
+# SNOV-340: enumerations the UI used to hardcode. Each must match a Literal or
+# a status the engine writes; tests/test_framework_catalog.py enforces that.
+ADJUSTMENT_ITEM_TYPES = [
+    {"code": "earning", "label": "Earning"},
+    {"code": "deduction", "label": "Deduction"},
+]
+
+PAY_RUN_STATUSES = [
+    {"code": "calculated", "label": "Calculated"},
+]
+
+PAY_PERIOD_STATUSES = [
+    {"code": "open", "label": "Open"},
+]
+
 PAY_FREQUENCY_CODES = {item["code"] for item in PAY_FREQUENCIES}
 CONTRACT_TYPE_CODES = {item["code"] for item in CONTRACT_TYPES}
 NI_CATEGORY_CODES = {item["code"] for item in NI_CATEGORIES}
+ADJUSTMENT_ITEM_TYPE_CODES = {item["code"] for item in ADJUSTMENT_ITEM_TYPES}

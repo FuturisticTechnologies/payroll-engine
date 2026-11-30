@@ -77,11 +77,17 @@ export interface PayrollFramework {
   ni_categories: CatalogItem[];
   roles: RoleCatalogItem[];
   permissions: PermissionCatalogItem[];
+  // SNOV-340: served by the backend catalog, so the UI never hardcodes them.
+  adjustment_item_types: CatalogItem[];
+  pay_run_statuses: CatalogItem[];
+  pay_period_statuses: CatalogItem[];
 }
 
 export interface PayrollAdjustment {
   employee_id: string;
-  item_type: 'earning' | 'deduction';
+  // A catalog code (see adjustment_item_types), not a closed union, so a new
+  // type added server-side needs no change here.
+  item_type: string;
   code: string;
   description: string;
   amount: string;

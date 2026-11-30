@@ -17,7 +17,7 @@ milestone, total GBP 273,000 plus applicable taxes. Project span:
 | M9 | Dec 2026 | Pension auto-enrolment integration | Auto-enrolment assessment, contribution calculation, adapter layer | Planned |
 | M10 | Jan 2027 | Payslips, reporting, dashboards, audit logs | Payslip PDF rendering, dashboards, audit UI, self-service portal | Planned |
 | M11 | Feb 2027 early | QA, automation, regression completion | E2E test suite, pen test, accessibility audit | Planned |
-| M12 | Feb 2027 late | DevOps, CI/CD, deployment environments | Blue/green, metrics, tracing, alerting, disaster recovery drill | Planned |
+| M12 | Feb 2027 late | DevOps, CI/CD, deployment environments | Blue/green, metrics, tracing, alerting, disaster recovery drill, promotion approval gates | Planned |
 | M13 | 1 - 9 Mar 2027 | UAT, compliance validation, production go-live | UAT sign-off, HMRC live credentials, go-live runbook | Planned |
 
 ## Gating Rules
