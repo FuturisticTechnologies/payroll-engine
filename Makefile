@@ -35,8 +35,8 @@ backend-sh: ## Shell into the backend container
 backend-test: ## Run backend tests inside the container
 	docker compose exec backend pytest -q
 
-settings-check: ## Settings validation pack plus mutation check, as CI runs them (SNOV-334)
-	docker compose exec backend sh -c "pytest tests/test_settings.py -q && python scripts/mutation_check_settings.py"
+m2-check: ## M2 regression pack (tenancy, RBAC, idempotency), as CI runs it (SNOV-345)
+	docker compose exec backend pytest tests/test_m2_tenant_isolation.py tests/test_m2_rbac_routes.py tests/test_m2_idempotency_concurrency.py tests/test_tenant_isolation_db.py -q
 
 backend-lint: ## Ruff (blocking) + mypy (non-blocking), as CI runs them
 	docker compose exec backend sh -c "ruff check app tests && { mypy app || echo 'mypy reported errors (non-blocking, as in CI)'; }"
