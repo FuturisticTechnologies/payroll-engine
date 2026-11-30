@@ -16,7 +16,10 @@ from app.core.idempotency import (
     complete_idempotency_reservation,
     lookup_idempotency_key,
 )
-from app.core.payroll_engine import calculate_and_persist_pay_run
+from app.core.payroll_engine import (
+    build_line_evidence,
+    calculate_and_persist_pay_run,
+)
 from app.core.rbac import AccessContext, require_permission
 from app.core.reconciliation import (
     DEFAULT_VARIANCE_THRESHOLD_PCT,
@@ -188,6 +191,12 @@ async def _pay_run_read(db, pay_run: PayrollRun) -> PayRunRead:  # type: ignore[
     for item in items_result.scalars().all():
         items_by_line[item.pay_run_line_id].append(item)
 
+    # SNOV-351: evidence is built from the stored items, so a reader sees what
+    # the ledger recorded, not a recalculation.
+    line_evidence = {
+        line.id: build_line_evidence(line, items_by_line[line.id]) for line in lines
+    }
+
     ledger_result = await db.execute(
         select(PayrollLedgerEntry)
         .where(PayrollLedgerEntry.pay_run_id == pay_run.id)
@@ -227,6 +236,8 @@ async def _pay_run_read(db, pay_run: PayrollRun) -> PayRunRead:  # type: ignore[
                     PayrollLineItemRead.model_validate(item)
                     for item in items_by_line[line.id]
                 ],
+                evidence=line_evidence[line.id][0],
+                reconciled=line_evidence[line.id][1],
             )
             for line in lines
         ],

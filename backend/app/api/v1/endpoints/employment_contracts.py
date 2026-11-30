@@ -161,7 +161,11 @@ async def get_contract(
     access: AccessContext = Depends(require_permission("contracts:manage")),
 ) -> EmploymentContractRead:
     contract = await access.db.get(EmploymentContract, contract_id)
-    if contract is None:
+    # SNOV-345: same tenant check as employees and pay runs. RLS alone is not
+    # enough while the application connects as a superuser.
+    if contract is None or (
+        contract.tenant_id != access.tenant_id and not access.user.is_superuser
+    ):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Employment contract not found",
