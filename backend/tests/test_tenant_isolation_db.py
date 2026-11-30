@@ -119,14 +119,17 @@ def _as_tenant(connection, tenant_id: UUID | None, *, superuser: bool = False): 
     )
 
 
-def test_restricted_role_is_not_a_superuser_and_cannot_bypass_rls(engine: Engine) -> None:
+def test_restricted_role_is_not_a_superuser_and_cannot_bypass_rls(
+    engine: Engine, seeded: dict[str, object]
+) -> None:
+    # `seeded` creates ROLE. Without it the role does not exist yet, and the
+    # lookup finds no row. That was the CI failure (NoResultFound).
     with engine.connect() as connection:
         flags = connection.execute(
-            text(
-                "SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = :r"
-            ),
+            text("SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = :r"),
             {"r": ROLE},
-        ).one()
+        ).one_or_none()
+    assert flags is not None, f"role {ROLE} was not created by the seed fixture"
     assert flags.rolsuper is False
     assert flags.rolbypassrls is False
 

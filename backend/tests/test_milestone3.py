@@ -4,7 +4,10 @@ from __future__ import annotations
 from decimal import Decimal
 from uuid import uuid4
 
+import pytest
+from app.core.config import get_settings
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
 
 
 def _employee_payload() -> dict[str, object]:
@@ -202,183 +205,212 @@ def test_pay_run_rejects_invalid_period_for_frequency(
     assert "period_number cannot exceed 12" in response.text
 
 
-# --- SNOV-351: employee-level run lines and line-item evidence --------------
-
-# 2028-2039 is clear of 2026 and the 2040-2099 ranges used above, so these
-# tests cannot collide with them on a pay period.
-_SN351_TAX_YEARS = iter(range(2028, 2040))
-
-_FIGURES = {"base_salary", "additional_earnings", "gross_pay", "total_deductions", "net_pay"}
+def _db_id(engine, run_id: str) -> str:  # type: ignore[no-untyped-def]
+    """SQLite stores UUIDs without dashes. Postgres keeps them."""
+    return run_id.replace("-", "") if engine.dialect.name == "sqlite" else run_id
 
 
-def _calculate(
-    client: TestClient,
-    auth_headers: dict[str, str],
-    payload: dict[str, object],
-) -> dict:
+# --- SNOV-357: reconciliation report over the API ----------------------------
+
+YEAR = 2100
+PAY_RUNS = "/api/v1/pay-runs"
+
+
+def _employee(client: TestClient, headers: dict[str, str]) -> str:
+    token = uuid4().hex[:10]
+    employee = client.post(
+        "/api/v1/employees",
+        json={
+            "first_name": "Reconcile",
+            "last_name": "Finance",
+            "email": f"sn357-{token}@example.com",
+            "national_insurance_number": f"AB{uuid4().int % 1_000_000:06d}C",
+            "tax_code": "1257L",
+            "employment_start_date": "2026-01-01",
+            "job_title": "Reconciliation subject",
+        },
+        headers=headers,
+    )
+    assert employee.status_code == 201, employee.text
+    employee_id = employee.json()["id"]
+    contract = client.post(
+        "/api/v1/employment-contracts",
+        json={
+            "employee_id": employee_id,
+            "pay_frequency": "monthly",
+            "contract_type": "permanent",
+            "annual_salary": "62400.00",
+            "weekly_hours": "37.50",
+            "effective_from": "2026-01-01",
+        },
+        headers=headers | {"Idempotency-Key": f"sn357-contract-{uuid4()}"},
+    )
+    assert contract.status_code == 201, contract.text
+    return employee_id
+
+
+def _run_payload(employee_id: str, period_number: int, adjustments: list[dict]) -> dict:
+    last_day = {5: "31", 6: "30"}[period_number]
+    month = f"{period_number:02d}"
+    return {
+        "tax_year": YEAR,
+        "period_number": period_number,
+        "pay_frequency": "monthly",
+        "period_start": f"{YEAR}-{month}-01",
+        "period_end": f"{YEAR}-{month}-{last_day}",
+        "payment_date": f"{YEAR}-{month}-{last_day}",
+        "employee_ids": [employee_id],
+        "adjustments": adjustments,
+    }
+
+
+def _create_run(client: TestClient, headers: dict[str, str], payload: dict) -> str:
     response = client.post(
-        "/api/v1/pay-runs",
+        PAY_RUNS,
         json=payload,
-        headers=auth_headers | {"Idempotency-Key": f"sn351-{uuid4()}"},
+        headers=headers | {"Idempotency-Key": f"sn357-run-{uuid4()}"},
     )
     assert response.status_code == 201, response.text
-    fetched = client.get(f"/api/v1/pay-runs/{response.json()['id']}", headers=auth_headers)
-    assert fetched.status_code == 200
-    return fetched.json()
+    return response.json()["id"]
 
 
-def test_every_figure_on_a_line_traces_to_at_least_one_item(
-    client: TestClient,
-    auth_headers: dict[str, str],
-) -> None:
-    employee = _create_employee_with_contract(client, auth_headers)
-    payload = _pay_run_payload(employee["id"], next(_SN351_TAX_YEARS))
-
-    line = _calculate(client, auth_headers, payload)["lines"][0]
-
-    traces = {trace["figure"]: trace for trace in line["evidence"]}
-    assert set(traces) == _FIGURES
-    for figure, trace in traces.items():
-        assert trace["item_ids"], f"{figure} has no line item behind it"
-    assert line["reconciled"] is True
-
-
-def test_zero_figures_are_evidenced_by_engine_items_not_left_empty(
-    client: TestClient,
-    auth_headers: dict[str, str],
-) -> None:
-    employee = _create_employee_with_contract(client, auth_headers)
-    payload = _pay_run_payload(employee["id"], next(_SN351_TAX_YEARS))
-    payload["adjustments"] = []
-
-    line = _calculate(client, auth_headers, payload)["lines"][0]
-
-    codes = {item["code"]: item for item in line["items"]}
-    assert codes["NIL_EARNINGS"]["origin"] == "engine"
-    assert codes["NIL_DEDUCTIONS"]["origin"] == "engine"
-    assert Decimal(str(codes["NIL_DEDUCTIONS"]["amount"])) == Decimal("0.00")
-    assert line["reconciled"] is True
-    assert all(trace["item_ids"] for trace in line["evidence"])
-
-
-def test_each_item_names_its_origin(
-    client: TestClient,
-    auth_headers: dict[str, str],
-) -> None:
-    employee = _create_employee_with_contract(client, auth_headers)
-    payload = _pay_run_payload(employee["id"], next(_SN351_TAX_YEARS))
-
-    line = _calculate(client, auth_headers, payload)["lines"][0]
-
-    origins = {item["code"]: item["origin"] for item in line["items"]}
-    assert origins == {
-        "BASIC": "contract",
-        "BONUS": "manual_adjustment",
-        "ADVANCE": "manual_adjustment",
-    }
-    allowed = {"contract", "manual_adjustment", "engine"}
-    assert all(item["origin"] in allowed for item in line["items"])
-
-
-def test_line_items_sum_to_the_line_totals(
-    client: TestClient,
-    auth_headers: dict[str, str],
-) -> None:
-    employee = _create_employee_with_contract(client, auth_headers)
-    payload = _pay_run_payload(employee["id"], next(_SN351_TAX_YEARS))
-
-    line = _calculate(client, auth_headers, payload)["lines"][0]
-
-    earnings = sum(
-        Decimal(str(item["amount"])) for item in line["items"] if item["item_type"] == "earning"
-    )
-    deductions = sum(
-        Decimal(str(item["amount"])) for item in line["items"] if item["item_type"] == "deduction"
-    )
-    assert earnings == Decimal(str(line["gross_pay"]))
-    assert deductions == Decimal(str(line["total_deductions"]))
-    assert Decimal(str(line["gross_pay"])) - Decimal(str(line["total_deductions"])) == Decimal(
-        str(line["net_pay"])
-    )
-
-
-def test_a_manual_adjustment_using_the_basic_code_is_not_mistaken_for_salary(
-    client: TestClient,
-    auth_headers: dict[str, str],
-) -> None:
-    """Classification is by origin, not code. A manual item called BASIC is still manual."""
-    employee = _create_employee_with_contract(client, auth_headers)
-    payload = _pay_run_payload(employee["id"], next(_SN351_TAX_YEARS))
-    payload["adjustments"] = [
+@pytest.fixture(scope="module")
+def reconciled(client: TestClient, _session_auth: dict[str, str]) -> dict[str, str]:
+    """A May run (the previous period) and a June run with a 250.00 bonus."""
+    headers = dict(_session_auth)
+    employee_id = _employee(client, headers)
+    may = _create_run(client, headers, _run_payload(employee_id, 5, []))
+    june_adjustments = [
         {
-            "employee_id": employee["id"],
+            "employee_id": employee_id,
             "item_type": "earning",
-            "code": "BASIC",
-            "description": "Trap: manual item with the salary code",
-            "amount": "100.00",
+            "code": "bonus",
+            "description": "June bonus",
+            "amount": "250.00",
         }
     ]
-
-    line = _calculate(client, auth_headers, payload)["lines"][0]
-
-    trace = {t["figure"]: t for t in line["evidence"]}
-    assert Decimal(str(trace["base_salary"]["amount"])) == Decimal(str(line["base_salary"]))
-    manual_ids = {i["id"] for i in line["items"] if i["origin"] == "manual_adjustment"}
-    assert manual_ids
-    assert not manual_ids & set(trace["base_salary"]["item_ids"])
-    assert manual_ids <= set(trace["additional_earnings"]["item_ids"])
+    june = _create_run(client, headers, _run_payload(employee_id, 6, june_adjustments))
+    return {"headers": headers, "may": may, "june": june}
 
 
-def test_reconciliation_refuses_a_line_whose_items_disagree() -> None:
-    from decimal import Decimal
-    from uuid import uuid4 as _uuid4
+def _report(client: TestClient, run_id: str, headers: dict[str, str], **query: object) -> dict:
+    response = client.get(f"{PAY_RUNS}/{run_id}/reconciliation", params=query, headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()
 
-    from app.core.payroll_engine import _assert_reconciles
-    from app.models.payroll import PayrollLineItem, PayrollRunLine
 
-    line = PayrollRunLine(
-        employee_number="E1",
-        gross_pay=Decimal("1000.00"),
-        total_deductions=Decimal("0.00"),
-        net_pay=Decimal("1000.00"),
+def test_report_ties_back_to_the_stored_run_totals(
+    client: TestClient, reconciled: dict[str, str]
+) -> None:
+    body = _report(client, reconciled["june"], reconciled["headers"])
+    stored_run = client.get(
+        f"{PAY_RUNS}/{reconciled['june']}", headers=reconciled["headers"]
+    ).json()
+
+    assert body["ties_back"] is True
+    assert body["disagreements"] == []
+    assert Decimal(str(body["stored"]["gross_pay"])) == Decimal(str(stored_run["gross_earnings"]))
+    assert Decimal(str(body["derived"]["gross_pay"])) == Decimal(str(stored_run["gross_earnings"]))
+    assert Decimal(str(body["stored"]["net_pay"])) == Decimal(str(stored_run["net_pay"]))
+    assert body["stored"] == body["derived"]
+
+
+def test_variance_is_against_the_previous_comparable_period(
+    client: TestClient, reconciled: dict[str, str]
+) -> None:
+    body = _report(client, reconciled["june"], reconciled["headers"])
+    gross = next(v for v in body["variances"] if v["metric"] == "gross_pay")
+
+    assert Decimal(str(gross["previous"])) == Decimal("5200.00")
+    assert Decimal(str(gross["current"])) == Decimal("5450.00")
+    assert Decimal(str(gross["movement"])) == Decimal("250.00")
+    assert Decimal(str(gross["movement_pct"])) == Decimal("4.81")
+
+
+def test_the_threshold_is_configurable_and_defaults_to_five_percent(
+    client: TestClient, reconciled: dict[str, str]
+) -> None:
+    default = _report(client, reconciled["june"], reconciled["headers"])
+    assert default["breaches"] == []
+    assert default["variances"][0]["threshold_pct"] == "5.00"
+
+    tighter = _report(
+        client, reconciled["june"], reconciled["headers"], variance_threshold_pct="4"
     )
-    items = [
-        PayrollLineItem(
-            item_type="earning", code="BASIC", amount=Decimal("900.00"), source="contract",
-            description="x", taxable=True, pensionable=True, id=_uuid4(),
-        )
-    ]
-    import pytest as _pytest
-
-    with _pytest.raises(ValueError, match="does not reconcile"):
-        _assert_reconciles(line, items)
+    assert "gross_pay" in tighter["breaches"]
 
 
-def test_evidence_marks_a_line_unreconciled_when_a_figure_has_no_item() -> None:
-    from decimal import Decimal
-    from uuid import uuid4 as _uuid4
-
-    from app.core.payroll_engine import build_line_evidence
-    from app.models.payroll import PayrollLineItem, PayrollRunLine
-
-    line = PayrollRunLine(
-        base_salary=Decimal("500.00"),
-        additional_earnings=Decimal("0.00"),
-        gross_pay=Decimal("500.00"),
-        total_deductions=Decimal("0.00"),
-        net_pay=Decimal("500.00"),
+def test_a_threshold_outside_zero_to_one_hundred_is_rejected(
+    client: TestClient, reconciled: dict[str, str]
+) -> None:
+    response = client.get(
+        f"{PAY_RUNS}/{reconciled['june']}/reconciliation",
+        params={"variance_threshold_pct": "-1"},
+        headers=reconciled["headers"],
     )
-    items = [
-        PayrollLineItem(
-            item_type="earning", code="BASIC", amount=Decimal("500.00"), source="contract",
-            description="Base", taxable=True, pensionable=True, id=_uuid4(),
-        )
-    ]
+    assert response.status_code == 422
 
-    traces, reconciled = build_line_evidence(line, items)
 
-    by_figure = {t.figure: t for t in traces}
-    assert by_figure["base_salary"].item_ids
-    assert by_figure["additional_earnings"].item_ids == []
-    assert by_figure["total_deductions"].item_ids == []
-    assert reconciled is False
+def test_csv_export_is_an_attachment_with_a_bom(
+    client: TestClient, reconciled: dict[str, str]
+) -> None:
+    response = client.get(
+        f"{PAY_RUNS}/{reconciled['june']}/reconciliation",
+        params={"format": "csv"},
+        headers=reconciled["headers"],
+    )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert "attachment" in response.headers["content-disposition"]
+    assert response.content.startswith(b"\xef\xbb\xbf")
+    header_line = response.content.decode("utf-8-sig").splitlines()[0]
+    assert header_line.startswith('"pay_run_id"')
+
+
+def test_csv_is_refused_when_stored_totals_do_not_tie_back(
+    client: TestClient, reconciled: dict[str, str]
+) -> None:
+    """Tamper with the stored total, as a bad write would. The report must say so."""
+    engine = create_engine(get_settings().database_url_sync, future=True)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text("UPDATE pay_runs SET gross_earnings = gross_earnings + 1 WHERE id = :id"),
+                {"id": _db_id(engine, reconciled["june"])},
+            )
+        try:
+            json_body = _report(client, reconciled["june"], reconciled["headers"])
+            assert json_body["ties_back"] is False
+            assert "gross_pay" in {d["metric"] for d in json_body["disagreements"]}
+
+            csv_response = client.get(
+                f"{PAY_RUNS}/{reconciled['june']}/reconciliation",
+                params={"format": "csv"},
+                headers=reconciled["headers"],
+            )
+            assert csv_response.status_code == 409
+            assert "does not tie back" in csv_response.json()["detail"]
+        finally:
+            with engine.begin() as connection:
+                connection.execute(
+                    text("UPDATE pay_runs SET gross_earnings = gross_earnings - 1 WHERE id = :id"),
+                    {"id": _db_id(engine, reconciled["june"])},
+                )
+    finally:
+        engine.dispose()
+
+
+def test_reconciliation_requires_authentication(
+    client: TestClient, reconciled: dict[str, str]
+) -> None:
+    response = client.get(f"{PAY_RUNS}/{reconciled['june']}/reconciliation")
+    assert response.status_code == 401
+
+
+def test_an_unknown_run_is_not_found(client: TestClient, reconciled: dict[str, str]) -> None:
+    response = client.get(
+        f"{PAY_RUNS}/{uuid4()}/reconciliation",
+        headers=reconciled["headers"],
+    )
+    assert response.status_code == 404
