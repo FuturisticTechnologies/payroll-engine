@@ -92,5 +92,11 @@ jobs:
       # this pack it is slower, because starting the workers costs more than a
       # three second suite. Turn it on with `-n auto --dist loadfile` when the
       # serial run passes roughly a minute, not before.
+      # SNOV-331: the M1 smoke pack runs first, as its own named step, so a
+      # liveness, readiness or contract regression is visible on every PR without
+      # reading the full run.
+      - name: M1 smoke pack
+        run: pytest tests/test_health.py tests/test_schemas.py -q
+
       - name: Run tests
         run: pytest --durations=10

@@ -35,6 +35,9 @@ backend-sh: ## Shell into the backend container
 backend-test: ## Run backend tests inside the container
 	docker compose exec backend pytest -q
 
+smoke: ## Run the M1 smoke pack (health, readiness, schemas), as CI does first
+	docker compose exec backend pytest tests/test_health.py tests/test_schemas.py -q
+
 backend-lint: ## Ruff (blocking) + mypy (non-blocking), as CI runs them
 	docker compose exec backend sh -c "ruff check app tests && { mypy app || echo 'mypy reported errors (non-blocking, as in CI)'; }"
 
