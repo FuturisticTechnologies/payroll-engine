@@ -49,7 +49,9 @@ data through `/api/v1/framework`.
 | Z | Employee under 21 can defer National Insurance |
 
 The M5 calculation milestone expands this into annual effective-dated NI
-reference data and contribution rules.
+reference data and contribution rules. Reference data follows the
+`valid_from` / `valid_to` pattern in `03-data-model.md`, Section 10, so a
+historical pay run is recalculated with the rates that applied at the time.
 
 ## 4. Pay Frequencies
 

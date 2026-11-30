@@ -76,6 +76,12 @@ jobs:
       - name: Apply migrations
         run: alembic upgrade head
 
+      # SNOV-324: every migration must reverse cleanly, and re-apply after reversal.
+      - name: Migration round trip (downgrade base, upgrade head)
+        run: |
+          alembic downgrade base
+          alembic upgrade head
+
       # Runtime, not coverage (M3-12). The pack logged in once per test, and
       # the bcrypt verify that costs was larger than every calculation under
       # test put together. It is now once per session: 5.57s -> 3.48s locally
