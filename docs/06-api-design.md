@@ -42,7 +42,7 @@ Collections are lowercase plural nouns. Filters live in query string.
 | `POST` | `/api/v1/pay-runs` | Calculate and persist a payroll run |
 | `GET` | `/api/v1/pay-runs/{pay_run_id}` | Fetch one payroll run with lines and ledger |
 | `GET` | `/api/v1/pay-runs/{pay_run_id}/ledger` | Fetch immutable ledger entries for a run |
-| `GET` | `/api/v1/framework` | Pay frequencies, contract types, NI categories, roles and permissions |
+| `GET` | `/api/v1/framework` | Payroll enumerations (pay frequencies, contract types, NI categories, roles, permissions, adjustment item types, pay-run and pay-period statuses). Cacheable: ETag, `Cache-Control: private, max-age=300`, and 304 on a matching `If-None-Match` |
 
 Interactive documentation is available at `/docs` and `/redoc`.
 
