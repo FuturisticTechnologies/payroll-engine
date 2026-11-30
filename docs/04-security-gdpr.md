@@ -37,6 +37,9 @@
 - Postgres RLS policies are created by migration `20260501_0002`, forced on
   tenant tables and use request-scoped `app.tenant_id` plus `app.is_superuser`
   database settings.
+- Known gap: `audit_logs` has no `tenant_id` and no RLS policy, although it can
+  hold employer and employee identifiers. It must be tenant-scoped before it is
+  written to (see `03-data-model.md`, Section 8).
 
 ### 2.4 Application-Layer Controls
 
@@ -50,6 +53,9 @@
   replay record in the same transaction, including concurrent retry protection.
 - M3 payroll ledger entries are append-only in the API and protected by a
   Postgres trigger that rejects updates and deletes.
+- `audit_logs` is designed as append-only (`03-data-model.md`, Section 9). The
+  enforcing trigger is not yet implemented, so the application must not update
+  or delete audit rows in the meantime.
 
 ### 2.5 Secrets
 

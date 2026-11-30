@@ -116,7 +116,12 @@ async def get_employee(
     access: AccessContext = Depends(require_permission("employees:read")),
 ) -> EmployeeRead:
     employee = await access.db.get(Employee, employee_id)
-    if employee is None:
+    # SNOV-345: RLS is the second line, not the first. The application connects
+    # as a superuser, which bypasses RLS, so the tenant check must be here too.
+    # 404 rather than 403, so another tenant's record is not revealed to exist.
+    if employee is None or (
+        employee.tenant_id != access.tenant_id and not access.user.is_superuser
+    ):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Employee not found",

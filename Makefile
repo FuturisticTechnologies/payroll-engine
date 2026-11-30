@@ -35,6 +35,9 @@ backend-sh: ## Shell into the backend container
 backend-test: ## Run backend tests inside the container
 	docker compose exec backend pytest -q
 
+m2-check: ## M2 regression pack (tenancy, RBAC, idempotency), as CI runs it (SNOV-345)
+	docker compose exec backend pytest tests/test_m2_tenant_isolation.py tests/test_m2_rbac_routes.py tests/test_m2_idempotency_concurrency.py tests/test_tenant_isolation_db.py -q
+
 backend-lint: ## Ruff (blocking) + mypy (non-blocking), as CI runs them
 	docker compose exec backend sh -c "ruff check app tests && { mypy app || echo 'mypy reported errors (non-blocking, as in CI)'; }"
 
@@ -43,6 +46,9 @@ dq-check: ## Tenant-isolation data-quality checks against DATABASE_URL_SYNC (SNO
 
 migrate: ## Apply database migrations
 	docker compose exec backend alembic upgrade head
+
+migrate-roundtrip: ## Downgrade to base and re-apply head, as the CI round-trip step does
+	docker compose exec backend sh -c "alembic downgrade base && alembic upgrade head"
 
 revision: ## Create a new auto-generated migration (msg=...)
 	docker compose exec backend alembic revision --autogenerate -m "$(msg)"
