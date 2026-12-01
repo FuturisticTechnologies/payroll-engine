@@ -30,6 +30,8 @@ export class AuthService {
   private readonly http = inject(HttpClient);
 
   readonly authenticated = signal(this.hasCurrentStoredToken());
+  /** True when the last sign-out was forced (expired token or 401), so login can explain why. */
+  readonly sessionExpired = signal(false);
 
   token(): string | null {
     const token = localStorage.getItem(TOKEN_KEY);
@@ -37,8 +39,7 @@ export class AuthService {
       return null;
     }
     if (!this.isTokenCurrent(token)) {
-      this.clearStoredSession();
-      this.authenticated.set(false);
+      this.expireSession();
       return null;
     }
     return token;
@@ -59,13 +60,22 @@ export class AuthService {
           headers: new HttpHeaders({ 'X-CSRF-Token': csrf.csrf_token }),
         }),
       ),
-      tap((token) => this.storeToken(token)),
+      tap((token) => {
+        this.sessionExpired.set(false);
+        this.storeToken(token);
+      }),
     );
   }
 
   logout(): void {
     this.clearStoredSession();
     this.authenticated.set(false);
+  }
+
+  /** Signs out because the session ended, not because the user chose to. */
+  expireSession(): void {
+    this.logout();
+    this.sessionExpired.set(true);
   }
 
   private clearStoredSession(): void {

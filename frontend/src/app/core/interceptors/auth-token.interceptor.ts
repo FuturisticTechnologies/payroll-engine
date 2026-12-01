@@ -6,6 +6,12 @@ import { catchError, throwError } from 'rxjs';
 import { apiPathOf, isPublicApiPath } from '../api/api-url';
 import { AuthService } from '../services/auth.service';
 
+function redirectToLogin(auth: AuthService, router: Router): void {
+  auth.expireSession();
+  const returnUrl = router.url.startsWith('/login') ? undefined : router.url;
+  void router.navigate(['/login'], { queryParams: returnUrl ? { returnUrl } : {} });
+}
+
 /** Authenticates every request to the API base except the public endpoints. */
 export const authTokenInterceptor: HttpInterceptorFn = (req, next) => {
   const apiPath = apiPathOf(req.url);
@@ -18,8 +24,7 @@ export const authTokenInterceptor: HttpInterceptorFn = (req, next) => {
   const token = auth.token();
 
   if (!token) {
-    auth.logout();
-    void router.navigateByUrl('/login');
+    redirectToLogin(auth, router);
     return throwError(
       () =>
         new HttpErrorResponse({
@@ -41,8 +46,7 @@ export const authTokenInterceptor: HttpInterceptorFn = (req, next) => {
   return next(req.clone({ setHeaders: headers })).pipe(
     catchError((error: unknown) => {
       if (error instanceof HttpErrorResponse && error.status === 401) {
-        auth.logout();
-        void router.navigateByUrl('/login');
+        redirectToLogin(auth, router);
       }
       return throwError(() => error);
     }),
