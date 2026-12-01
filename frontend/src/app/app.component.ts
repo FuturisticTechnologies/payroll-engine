@@ -19,19 +19,25 @@ import { AuthService } from './core/services/auth.service';
           </div>
         </div>
 
-        <nav class="pf-nav">
-          <a routerLink="/" routerLinkActive="pf-nav__item--active" [routerLinkActiveOptions]="{ exact: true }" class="pf-nav__item">
-            Dashboard
-          </a>
-          <a routerLink="/employees" routerLinkActive="pf-nav__item--active" class="pf-nav__item">
-            Employees
-          </a>
-          <a routerLink="/framework" routerLinkActive="pf-nav__item--active" class="pf-nav__item">
-            Payroll framework
-          </a>
-          <a routerLink="/pay-runs" routerLinkActive="pf-nav__item--active" class="pf-nav__item">
-            Payroll runs
-          </a>
+        <nav class="pf-nav" aria-label="Main">
+          @if (auth.authenticated()) {
+            <a routerLink="/" routerLinkActive="pf-nav__item--active" [routerLinkActiveOptions]="{ exact: true }" class="pf-nav__item">
+              Dashboard
+            </a>
+            @if (auth.can('employees:read')) {
+              <a routerLink="/employees" routerLinkActive="pf-nav__item--active" class="pf-nav__item">
+                Employees
+              </a>
+              <a routerLink="/framework" routerLinkActive="pf-nav__item--active" class="pf-nav__item">
+                Payroll framework
+              </a>
+            }
+            @if (auth.can('payroll:read')) {
+              <a routerLink="/pay-runs" routerLinkActive="pf-nav__item--active" class="pf-nav__item">
+                Payroll runs
+              </a>
+            }
+          }
           <a routerLink="/health" routerLinkActive="pf-nav__item--active" class="pf-nav__item">
             System health
           </a>

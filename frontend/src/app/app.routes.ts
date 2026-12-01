@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
 import { authGuard } from './core/guards/auth.guard';
+import { permissionGuard } from './core/guards/permission.guard';
 
 export const appRoutes: Routes = [
   {
@@ -16,20 +17,31 @@ export const appRoutes: Routes = [
       import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
   },
   {
-    path: 'employees',
+    path: 'access-denied',
     canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/access-denied/access-denied.component').then(
+        (m) => m.AccessDeniedComponent,
+      ),
+  },
+  {
+    path: 'employees',
+    canActivate: [permissionGuard],
+    data: { permission: 'employees:read' },
     loadComponent: () =>
       import('./features/employees/employees.component').then((m) => m.EmployeesComponent),
   },
   {
     path: 'framework',
-    canActivate: [authGuard],
+    canActivate: [permissionGuard],
+    data: { permission: 'employees:read' },
     loadComponent: () =>
       import('./features/framework/framework.component').then((m) => m.FrameworkComponent),
   },
   {
     path: 'pay-runs',
-    canActivate: [authGuard],
+    canActivate: [permissionGuard],
+    data: { permission: 'payroll:read' },
     loadComponent: () =>
       import('./features/pay-runs/pay-runs.component').then((m) => m.PayRunsComponent),
   },

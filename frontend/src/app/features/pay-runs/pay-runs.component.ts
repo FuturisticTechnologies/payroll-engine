@@ -11,6 +11,7 @@ import {
   PayRunSummary,
 } from '../../core/services/api.service';
 import { toErrorMessage } from '../../core/errors/api-error';
+import { AuthService } from '../../core/services/auth.service';
 
 type AdjustmentForm = FormGroup<{
   employee_id: FormControl<string>;
@@ -37,6 +38,7 @@ type AdjustmentForm = FormGroup<{
       </header>
 
       <div class="pf-grid">
+        @if (auth.can('payroll:run')) {
         <form class="pf-panel pf-form" [formGroup]="form" (ngSubmit)="createRun()">
           <h2>Create pay run</h2>
           <div class="pf-form__grid">
@@ -155,6 +157,7 @@ type AdjustmentForm = FormGroup<{
             {{ saving() ? 'Calculating...' : 'Calculate run' }}
           </button>
         </form>
+        }
 
         @if (selectedRun(); as run) {
           <article class="pf-panel pf-run">
@@ -588,6 +591,7 @@ type AdjustmentForm = FormGroup<{
 })
 export class PayRunsComponent implements OnInit {
   private readonly api = inject(ApiService);
+  protected readonly auth = inject(AuthService);
 
   readonly employees = signal<Employee[]>([]);
   readonly payRuns = signal<PayRunSummary[]>([]);
