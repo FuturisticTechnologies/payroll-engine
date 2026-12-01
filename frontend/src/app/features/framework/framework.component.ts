@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 
+import { apiErrorMessage } from '../../core/errors/api-error';
 import { ApiService, PayrollFramework, Tenant } from '../../core/services/api.service';
 
 @Component({
@@ -286,12 +287,12 @@ export class FrameworkComponent implements OnInit {
   ngOnInit(): void {
     this.api.listTenants().subscribe({
       next: (tenants) => this.tenants.set(tenants),
-      error: (err) => this.error.set(err?.message ?? 'Unknown tenant error'),
+      error: (err) => this.error.set(apiErrorMessage(err, 'Could not load tenants')),
     });
 
     this.api.framework().subscribe({
       next: (framework) => this.framework.set(framework),
-      error: (err) => this.error.set(err?.message ?? 'Unknown framework error'),
+      error: (err) => this.error.set(apiErrorMessage(err, 'Could not load the payroll framework')),
     });
   }
 }

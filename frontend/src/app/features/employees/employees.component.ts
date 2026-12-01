@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 
+import { apiErrorMessage } from '../../core/errors/api-error';
 import { ApiService, Employee } from '../../core/services/api.service';
 
 @Component({
@@ -142,7 +143,7 @@ export class EmployeesComponent implements OnInit {
         this.loading.set(false);
       },
       error: (err) => {
-        this.error.set(err?.message ?? 'Unknown error');
+        this.error.set(apiErrorMessage(err, 'Something went wrong. Please try again.'));
         this.loading.set(false);
       },
     });
