@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, signal, inject } from '@ang
 import { CommonModule } from '@angular/common';
 
 import { ApiService, HealthStatus } from '../../core/services/api.service';
+import { toErrorMessage } from '../../core/errors/api-error';
 
 @Component({
   selector: 'pf-health',
@@ -95,7 +96,7 @@ export class HealthComponent implements OnInit {
   ngOnInit(): void {
     this.api.health().subscribe({
       next: (s) => this.status.set(s),
-      error: (err) => this.error.set(err?.message ?? 'Unknown error'),
+      error: (err) => this.error.set(toErrorMessage(err, 'Could not load health status')),
     });
   }
 }

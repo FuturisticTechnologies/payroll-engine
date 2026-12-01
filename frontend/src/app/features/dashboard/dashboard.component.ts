@@ -8,6 +8,7 @@ import {
   PayrollFramework,
   Tenant,
 } from '../../core/services/api.service';
+import { toErrorMessage } from '../../core/errors/api-error';
 
 @Component({
   selector: 'pf-dashboard',
@@ -32,7 +33,7 @@ import {
             <p class="pf-card__headline">#{{ m.milestone }} - {{ m.title }}</p>
             <p class="pf-muted">{{ m.period }} - {{ m.status }}</p>
           } @else if (error()) {
-            <p class="pf-error">Could not reach backend: {{ error() }}</p>
+            <p class="pf-error">{{ error() }}</p>
           } @else {
             <p class="pf-muted">Loading...</p>
           }
@@ -145,22 +146,22 @@ export class DashboardComponent implements OnInit {
   ngOnInit(): void {
     this.api.milestone().subscribe({
       next: (m) => this.milestone.set(m),
-      error: (err) => this.error.set(err?.message ?? 'Unknown milestone error'),
+      error: (err) => this.error.set(toErrorMessage(err, 'Could not load milestone information')),
     });
 
     this.api.listTenants().subscribe({
       next: (tenants) => this.tenants.set(tenants),
-      error: (err) => this.error.set(err?.message ?? 'Unknown tenant error'),
+      error: (err) => this.error.set(toErrorMessage(err, 'Could not load tenants')),
     });
 
     this.api.framework().subscribe({
       next: (framework) => this.framework.set(framework),
-      error: (err) => this.error.set(err?.message ?? 'Unknown framework error'),
+      error: (err) => this.error.set(toErrorMessage(err, 'Could not load the payroll framework')),
     });
 
     this.api.listPayRuns().subscribe({
       next: (runs) => this.payRuns.set(runs),
-      error: (err) => this.error.set(err?.message ?? 'Unknown payroll error'),
+      error: (err) => this.error.set(toErrorMessage(err, 'Could not load payroll runs')),
     });
   }
 }

@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 
 import { ApiService, Employee } from '../../core/services/api.service';
+import { toErrorMessage } from '../../core/errors/api-error';
 
 @Component({
   selector: 'pf-employees',
@@ -20,7 +21,7 @@ import { ApiService, Employee } from '../../core/services/api.service';
       @if (loading()) {
         <p class="pf-muted">Loading...</p>
       } @else if (error()) {
-        <p class="pf-error">Could not load employees: {{ error() }}</p>
+        <p class="pf-error">{{ error() }}</p>
       } @else if (employees().length === 0) {
         <div class="pf-empty">
           <p>No employees yet.</p>
@@ -142,7 +143,7 @@ export class EmployeesComponent implements OnInit {
         this.loading.set(false);
       },
       error: (err) => {
-        this.error.set(err?.message ?? 'Unknown error');
+        this.error.set(toErrorMessage(err, 'Could not load employees'));
         this.loading.set(false);
       },
     });

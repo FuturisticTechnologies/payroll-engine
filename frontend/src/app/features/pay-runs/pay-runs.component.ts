@@ -10,6 +10,7 @@ import {
   PayRunCreate,
   PayRunSummary,
 } from '../../core/services/api.service';
+import { toErrorMessage } from '../../core/errors/api-error';
 
 type AdjustmentForm = FormGroup<{
   employee_id: FormControl<string>;
@@ -641,7 +642,7 @@ export class PayRunsComponent implements OnInit {
         this.payFrequencies.set(framework.pay_frequencies);
         this.adjustmentItemTypes.set(framework.adjustment_item_types);
       },
-      error: (err) => this.error.set(err?.message ?? 'Unable to load the payroll framework'),
+      error: (err) => this.error.set(toErrorMessage(err, 'Could not load the payroll framework')),
     });
   }
 
@@ -715,7 +716,7 @@ export class PayRunsComponent implements OnInit {
         this.loadRuns();
       },
       error: (err) => {
-        this.error.set(err?.error?.detail ?? err?.message ?? 'Could not calculate pay run');
+        this.error.set(toErrorMessage(err, 'Could not calculate pay run'));
         this.saving.set(false);
       },
     });
@@ -741,7 +742,7 @@ export class PayRunsComponent implements OnInit {
         this.loadingRunId.set(null);
       },
       error: (err) => {
-        this.error.set(err?.error?.detail ?? err?.message ?? 'Could not load pay run evidence');
+        this.error.set(toErrorMessage(err, 'Could not load pay run evidence'));
         this.loadingRunId.set(null);
       },
     });
@@ -758,7 +759,7 @@ export class PayRunsComponent implements OnInit {
         }
       },
       error: (err) => {
-        this.error.set(err?.message ?? 'Could not load payroll runs');
+        this.error.set(toErrorMessage(err, 'Could not load payroll runs'));
         this.loading.set(false);
       },
     });
@@ -767,7 +768,7 @@ export class PayRunsComponent implements OnInit {
   private loadEmployees(): void {
     this.api.listEmployees().subscribe({
       next: (employees) => this.employees.set(employees),
-      error: (err) => this.error.set(err?.message ?? 'Could not load employees'),
+      error: (err) => this.error.set(toErrorMessage(err, 'Could not load employees')),
     });
   }
 }
