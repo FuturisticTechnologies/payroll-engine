@@ -180,6 +180,11 @@ export interface PayRun extends PayRunSummary {
   ledger_entries: PayrollLedgerEntry[];
 }
 
+/** Optional `limit` query parameter (the API defaults to 100 and caps at 500). */
+function pageParams(limit?: number): Record<string, string> {
+  return limit === undefined ? {} : { limit: String(limit) };
+}
+
 /**
  * Thin wrapper around HttpClient for the backend API.
  *
@@ -198,8 +203,8 @@ export class ApiService {
     return this.http.get<MilestoneInfo>(apiUrl('meta/milestone'));
   }
 
-  listEmployees(): Observable<Employee[]> {
-    return this.http.get<Employee[]>(apiUrl('employees'));
+  listEmployees(limit?: number): Observable<Employee[]> {
+    return this.http.get<Employee[]>(apiUrl('employees'), { params: pageParams(limit) });
   }
 
   listTenants(): Observable<Tenant[]> {
@@ -210,8 +215,8 @@ export class ApiService {
     return this.http.get<PayrollFramework>(apiUrl('framework'));
   }
 
-  listPayRuns(): Observable<PayRunSummary[]> {
-    return this.http.get<PayRunSummary[]>(apiUrl('pay-runs'));
+  listPayRuns(limit?: number): Observable<PayRunSummary[]> {
+    return this.http.get<PayRunSummary[]>(apiUrl('pay-runs'), { params: pageParams(limit) });
   }
 
   getPayRun(id: string): Observable<PayRun> {
