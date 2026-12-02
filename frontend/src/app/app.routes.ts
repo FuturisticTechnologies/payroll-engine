@@ -6,18 +6,21 @@ import { permissionGuard } from './core/guards/permission.guard';
 export const appRoutes: Routes = [
   {
     path: 'login',
+    title: 'Sign in',
     loadComponent: () =>
       import('./features/login/login.component').then((m) => m.LoginComponent),
   },
   {
     path: '',
     pathMatch: 'full',
+    title: 'Dashboard',
     canActivate: [authGuard],
     loadComponent: () =>
       import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
   },
   {
     path: 'access-denied',
+    title: 'Access denied',
     canActivate: [authGuard],
     loadComponent: () =>
       import('./features/access-denied/access-denied.component').then(
@@ -26,6 +29,7 @@ export const appRoutes: Routes = [
   },
   {
     path: 'employees',
+    title: 'Employees',
     canActivate: [permissionGuard],
     data: { permission: 'employees:read' },
     loadComponent: () =>
@@ -33,6 +37,7 @@ export const appRoutes: Routes = [
   },
   {
     path: 'framework',
+    title: 'Payroll framework',
     canActivate: [permissionGuard],
     data: { permission: 'employees:read' },
     loadComponent: () =>
@@ -40,6 +45,7 @@ export const appRoutes: Routes = [
   },
   {
     path: 'pay-runs',
+    title: 'Payroll runs',
     canActivate: [permissionGuard],
     data: { permission: 'payroll:read' },
     loadComponent: () =>
@@ -47,8 +53,14 @@ export const appRoutes: Routes = [
   },
   {
     path: 'health',
+    title: 'System health',
     loadComponent: () =>
       import('./features/health/health.component').then((m) => m.HealthComponent),
   },
-  { path: '**', redirectTo: '' },
+  {
+    path: '**',
+    title: 'Page not found',
+    loadComponent: () =>
+      import('./features/not-found/not-found.component').then((m) => m.NotFoundComponent),
+  },
 ];
