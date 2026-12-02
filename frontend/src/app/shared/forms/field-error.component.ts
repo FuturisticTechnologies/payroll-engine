@@ -16,6 +16,10 @@ export function validationMessage(control: AbstractControl | null | undefined, l
   if (typeof errors['server'] === 'string') {
     return errors['server'];
   }
+  // A ready-made message from a custom validator (e.g. salary or date order).
+  if (typeof errors['message'] === 'string') {
+    return errors['message'];
+  }
   if (errors['niNumber']) {
     return 'Enter a valid National Insurance number, for example AB 12 34 56 C.';
   }
