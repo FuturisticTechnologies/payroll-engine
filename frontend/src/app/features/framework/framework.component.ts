@@ -3,11 +3,12 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 
 import { ApiService, PayrollFramework, Tenant } from '../../core/services/api.service';
 import { toErrorMessage } from '../../core/errors/api-error';
+import { CatalogLabelPipe } from '../../shared/pipes';
 
 @Component({
   selector: 'pf-framework',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, CatalogLabelPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="pf-page">
@@ -32,7 +33,7 @@ import { toErrorMessage } from '../../core/errors/api-error';
             <div class="pf-tenant-grid">
               @for (tenant of tenants(); track tenant.id) {
                 <article class="pf-tenant">
-                  <span class="pf-status">{{ tenant.status }}</span>
+                  <span class="pf-status">{{ tenant.status | catalogLabel }}</span>
                   <strong>{{ tenant.name }}</strong>
                   <small>{{ tenant.slug }}</small>
                   <dl>
@@ -41,7 +42,7 @@ import { toErrorMessage } from '../../core/errors/api-error';
                     <dt>Accounts office</dt>
                     <dd>{{ tenant.accounts_office_reference ?? 'Pending' }}</dd>
                     <dt>Frequency</dt>
-                    <dd>{{ tenant.default_pay_frequency }}</dd>
+                    <dd>{{ tenant.default_pay_frequency | catalogLabel: framework()?.pay_frequencies }}</dd>
                   </dl>
                 </article>
               }
