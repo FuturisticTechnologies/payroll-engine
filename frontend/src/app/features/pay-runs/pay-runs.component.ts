@@ -25,6 +25,7 @@ import {
 import { CatalogLabelPipe, UkCurrencyPipe, UkDatePipe } from '../../shared/pipes';
 import {
   findDuplicateAdjustments,
+  payRunErrorMessage,
   maxPeriodFor,
   paymentDateValidator,
   periodEndValidator,
@@ -44,6 +45,12 @@ type AdjustmentForm = FormGroup<{
   taxable: FormControl<boolean>;
   pensionable: FormControl<boolean>;
 }>;
+
+interface PayRunReview {
+  payload: PayRunCreate;
+  scope: string;
+  adjustments: (NonNullable<PayRunCreate['adjustments']>[number] & { employee: string })[];
+}
 
 @Component({
   selector: 'pf-pay-runs',
@@ -68,13 +75,14 @@ type AdjustmentForm = FormGroup<{
 
       <div class="pf-grid">
         @if (auth.can('payroll:run')) {
-        <form class="pf-panel pf-form" [formGroup]="form" (ngSubmit)="createRun()">
+        <form class="pf-panel pf-form" [formGroup]="form" (ngSubmit)="reviewRun()">
           <h2>Create pay run</h2>
           <p class="pf-muted">Fields marked <span class="pf-required" aria-hidden="true">*</span> are required.</p>
-          <p class="pf-muted pf-suggest">
+          <p class="pf-muted">
             Prefilled for the current {{ frequencyLabel() }} period.
-            <button type="button" class="pf-secondary-button" (click)="applySuggestion(true)">Reset to suggested period</button>
+            <button type="button" class="pf-secondary-button" [disabled]="review() !== null" (click)="applySuggestion(true)">Reset to suggested period</button>
           </p>
+          <fieldset class="pf-fieldset" [disabled]="review() !== null">
           <div class="pf-form__grid">
             <div class="pf-field">
               <label for="pr-tax_year">Tax year <span class="pf-required" aria-hidden="true">*</span></label>
@@ -262,6 +270,8 @@ type AdjustmentForm = FormGroup<{
             }
           </div>
 
+          </fieldset>
+
           @if (duplicates().size > 0) {
             <p class="pf-warning" role="status">
               {{ duplicates().size }} {{ duplicates().size === 1 ? 'adjustment repeats' : 'adjustments repeat' }}
@@ -270,7 +280,7 @@ type AdjustmentForm = FormGroup<{
           }
 
           @if (error()) {
-            <p class="pf-error" role="alert">{{ error() }}</p>
+            <p class="pf-error" role="alert" id="pr-error" tabindex="-1">{{ error() }}</p>
           }
 
           @if (successMessage()) {
@@ -279,9 +289,75 @@ type AdjustmentForm = FormGroup<{
 
           <div class="pf-sr-only" role="status" aria-live="polite">{{ announcement() }}</div>
 
-          <button type="submit" [disabled]="saving()">
-            {{ saving() ? 'Calculating...' : 'Calculate run' }}
-          </button>
+          @if (review(); as r) {
+            <section class="pf-review" aria-labelledby="pr-review-heading">
+              <h3 id="pr-review-heading" tabindex="-1">Review before calculating</h3>
+              <dl class="pf-review__list">
+                <dt>Period</dt>
+                <dd>
+                  {{ r.payload.pay_frequency | catalogLabel: payFrequencies() }} period {{ r.payload.period_number }},
+                  tax year {{ taxYearText(r.payload.tax_year) }}
+                </dd>
+                <dt>Dates</dt>
+                <dd>{{ r.payload.period_start | ukDate }} to {{ r.payload.period_end | ukDate }}</dd>
+                <dt>Payment date</dt>
+                <dd>{{ r.payload.payment_date | ukDate }}</dd>
+                <dt>Employees</dt>
+                <dd>{{ r.scope }}</dd>
+                <dt>Adjustments</dt>
+                <dd>{{ r.adjustments.length === 0 ? 'None' : r.adjustments.length }}</dd>
+              </dl>
+
+              @if (r.adjustments.length > 0) {
+                <div class="pf-table-wrap">
+                  <table class="pf-table">
+                    <caption class="pf-sr-only">Manual adjustments to be applied</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Employee</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Code</th>
+                        <th scope="col">Description</th>
+                        <th scope="col">Amount</th>
+                        <th scope="col">Taxable</th>
+                        <th scope="col">Pensionable</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (a of r.adjustments; track $index) {
+                        <tr>
+                          <td>{{ a.employee }}</td>
+                          <td>{{ a.item_type | catalogLabel: adjustmentItemTypes() }}</td>
+                          <td><code>{{ a.code }}</code></td>
+                          <td>{{ a.description }}</td>
+                          <td>{{ a.amount | ukCurrency }}</td>
+                          <td>{{ a.taxable ? 'Yes' : 'No' }}</td>
+                          <td>{{ a.pensionable ? 'Yes' : 'No' }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+
+              @if (retryable()) {
+                <p class="pf-muted">
+                  Retrying sends the same request, so a run that already went through is not calculated twice.
+                </p>
+              }
+
+              <div class="pf-actions">
+                <button type="button" [disabled]="saving()" [attr.aria-busy]="saving()" (click)="confirmRun()">
+                  {{ saving() ? 'Calculating…' : retryable() ? 'Retry calculation' : 'Confirm and calculate' }}
+                </button>
+                <button type="button" class="pf-secondary-button" [disabled]="saving()" (click)="editRun()">
+                  Edit details
+                </button>
+              </div>
+            </section>
+          } @else {
+            <button type="submit">Review pay run</button>
+          }
         </form>
         }
 
@@ -478,17 +554,29 @@ type AdjustmentForm = FormGroup<{
         font-size: 12px;
       }
 
+      .pf-fieldset {
+        display: grid;
+        gap: 14px;
+        border: 0;
+        padding: 0;
+      }
+
+      .pf-review {
+        display: grid;
+        gap: 12px;
+        border: 1px solid var(--pf-color-primary);
+        border-radius: var(--pf-radius);
+        padding: 14px 16px;
+      }
+
+      .pf-actions {
+        display: flex;
+        gap: 10px;
+      }
+
       .pf-hint {
         color: var(--pf-color-ink-muted);
         font-size: 11px;
-      }
-
-      .pf-suggest {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 8px;
-        font-size: 12px;
       }
 
       .pf-success {
@@ -762,6 +850,11 @@ export class PayRunsComponent implements OnInit {
   readonly loading = signal(true);
   readonly loadingRunId = signal<string | null>(null);
   readonly saving = signal(false);
+  /** The request awaiting confirmation; null while the form is being edited. */
+  readonly review = signal<PayRunReview | null>(null);
+  /** True after a failed attempt, until the request succeeds or is edited. */
+  readonly retryable = signal(false);
+  private attempt: { key: string; fingerprint: string } | null = null;
   readonly error = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   /** Screen-reader-only status text for submission results. */
@@ -869,6 +962,10 @@ export class PayRunsComponent implements OnInit {
     return (this.payFrequencies().find((f) => f.code === code)?.label ?? code).toLowerCase();
   }
 
+  taxYearText(taxYear: number): string {
+    return taxYearLabel(taxYear);
+  }
+
   periodHint(): string {
     const { max, label } = this.periodLimit();
     return max === null ? 'A whole number, starting at 1.' : `1 to ${max} for ${label} pay runs.`;
@@ -950,12 +1047,16 @@ export class PayRunsComponent implements OnInit {
     this.adjustments.removeAt(index);
   }
 
-  createRun(): void {
+  /** Step 1: validate, then show everything that will be sent for confirmation. */
+  reviewRun(): void {
+    if (this.saving() || this.review()) {
+      return;
+    }
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.error.set(null);
       this.successMessage.set(null);
-      this.announcement.set('Pay run not calculated. Please correct the highlighted fields.');
+      this.announcement.set('Pay run not ready for review. Please correct the highlighted fields.');
       setTimeout(() => focusFirstInvalid(this.host.nativeElement));
       return;
     }
@@ -963,7 +1064,7 @@ export class PayRunsComponent implements OnInit {
     const adjustments = raw.adjustments.map((adjustment) => ({
       employee_id: adjustment.employee_id,
       item_type: adjustment.item_type,
-      code: adjustment.code.trim(),
+      code: adjustment.code.trim().toUpperCase(),
       description: adjustment.description.trim(),
       amount: normaliseMoney(adjustment.amount),
       taxable: adjustment.taxable,
@@ -979,25 +1080,78 @@ export class PayRunsComponent implements OnInit {
       employee_ids: raw.employee_id ? [raw.employee_id] : undefined,
       adjustments: adjustments.length > 0 ? adjustments : undefined,
     };
+    this.error.set(null);
+    this.retryable.set(false);
+    this.successMessage.set(null);
+    this.review.set({
+      payload,
+      scope: raw.employee_id ? this.employeeName(raw.employee_id) : 'All eligible employees',
+      adjustments: adjustments.map((a) => ({ ...a, employee: this.employeeName(a.employee_id) })),
+    });
+    this.announcement.set('Review the pay run, then confirm to calculate it.');
+    setTimeout(() => this.focus('#pr-review-heading'));
+  }
+
+  /** Back to editing; nothing has been sent. */
+  editRun(): void {
+    if (this.saving()) {
+      return;
+    }
+    this.review.set(null);
+    this.error.set(null);
+    this.retryable.set(false);
+    this.announcement.set('Editing the pay run.');
+    setTimeout(() => this.focus('#pr-tax_year'));
+  }
+
+  /**
+   * Step 2: send the reviewed request. A second click while one is in flight is
+   * ignored. The idempotency key follows the request: an unchanged request that
+   * is retried after a failure reuses it, so a run that actually succeeded is
+   * not calculated twice, while any change gets a fresh key.
+   */
+  confirmRun(): void {
+    const review = this.review();
+    if (!review || this.saving()) {
+      return;
+    }
+    const fingerprint = JSON.stringify(review.payload);
+    if (this.attempt?.fingerprint !== fingerprint) {
+      this.attempt = { key: `ui-pay-run-${crypto.randomUUID()}`, fingerprint };
+    }
     this.saving.set(true);
     this.error.set(null);
     this.successMessage.set(null);
     this.announcement.set('Calculating pay run…');
-    this.api.createPayRun(payload, `ui-pay-run-${crypto.randomUUID()}`).subscribe({
+    this.api.createPayRun(review.payload, this.attempt.key).subscribe({
       next: (run) => {
+        this.attempt = null;
+        this.review.set(null);
+        this.retryable.set(false);
         this.selectedRun.set(run);
         this.saving.set(false);
         this.successMessage.set('Pay run calculated.');
         this.announcement.set('Pay run calculated successfully.');
         this.loadRuns();
       },
-      error: (err) => {
-        const message = toErrorMessage(err, 'Could not calculate pay run');
+      error: (err: unknown) => {
+        const message = payRunErrorMessage(err);
         this.error.set(message);
+        this.retryable.set(true);
         this.announcement.set(`Pay run failed. ${message}`);
         this.saving.set(false);
+        setTimeout(() => this.focus('#pr-error'));
       },
     });
+  }
+
+  private focus(selector: string): void {
+    (this.host.nativeElement as HTMLElement).querySelector<HTMLElement>(selector)?.focus();
+  }
+
+  private employeeName(id: string): string {
+    const employee = this.employees().find((e) => e.id === id);
+    return employee ? `${employee.first_name} ${employee.last_name}` : 'Selected employee';
   }
 
   shortHash(value: string | null): string {
