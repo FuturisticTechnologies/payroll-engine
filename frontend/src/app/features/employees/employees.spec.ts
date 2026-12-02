@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl } from '@angular/forms';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { ApiService, Employee } from '../../core/services/api.service';
@@ -140,6 +141,7 @@ describe('EmployeesComponent', () => {
   function create(permissions: string[], employees: Employee[] = []) {
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         {
           provide: ApiService,
           useValue: {

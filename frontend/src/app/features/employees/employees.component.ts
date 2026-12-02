@@ -9,7 +9,8 @@ import {
   ErrorStateComponent,
   LoadingStateComponent,
 } from '../../shared/states';
-import { CatalogLabelPipe, UkDatePipe } from '../../shared/pipes';
+import { RouterLink } from '@angular/router';
+import { CatalogLabelPipe, NiMaskPipe, UkDatePipe } from '../../shared/pipes';
 import { EmployeeFormComponent } from './employee-form.component';
 import {
   LOAD_PAGE_SIZE,
@@ -30,6 +31,8 @@ import {
     ErrorStateComponent,
     EmptyStateComponent,
     CatalogLabelPipe,
+    NiMaskPipe,
+    RouterLink,
     UkDatePipe,
     EmployeeFormComponent,
   ],
@@ -172,10 +175,12 @@ import {
               <tbody>
                 @for (e of pageItems(); track e.id) {
                   <tr>
-                    <td>{{ e.first_name }} {{ e.last_name }}</td>
+                    <td>
+                      <a [routerLink]="['/employees', e.id]">{{ e.first_name }} {{ e.last_name }}</a>
+                    </td>
                     <td>{{ e.email }}</td>
                     <td><code>{{ e.employee_number }}</code></td>
-                    <td><code>{{ e.national_insurance_number }} / {{ e.ni_category }}</code></td>
+                    <td><code>{{ e.national_insurance_number | niMask }} / {{ e.ni_category }}</code></td>
                     <td><code>{{ e.tax_code }}</code></td>
                     <td>{{ e.employment_status | catalogLabel }}</td>
                     <td>{{ e.employment_start_date | ukDate }}</td>

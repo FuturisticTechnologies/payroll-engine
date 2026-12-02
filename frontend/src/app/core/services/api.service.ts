@@ -252,6 +252,10 @@ export class ApiService {
     return this.http.get<PayRun>(apiUrl(`pay-runs/${id}`));
   }
 
+  getEmployee(id: string): Observable<Employee> {
+    return this.http.get<Employee>(apiUrl(`employees/${encodeURIComponent(id)}`));
+  }
+
   createEmployee(payload: EmployeeCreate, idempotencyKey: string): Observable<Employee> {
     return this.http.post<Employee>(apiUrl('employees'), payload, {
       headers: { 'Idempotency-Key': idempotencyKey },

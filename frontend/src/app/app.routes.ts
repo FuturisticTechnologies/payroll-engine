@@ -36,6 +36,16 @@ export const appRoutes: Routes = [
       import('./features/employees/employees.component').then((m) => m.EmployeesComponent),
   },
   {
+    path: 'employees/:id',
+    title: 'Employee details',
+    canActivate: [permissionGuard],
+    data: { permission: 'employees:read' },
+    loadComponent: () =>
+      import('./features/employees/employee-detail.component').then(
+        (m) => m.EmployeeDetailComponent,
+      ),
+  },
+  {
     path: 'framework',
     title: 'Payroll framework',
     canActivate: [permissionGuard],
