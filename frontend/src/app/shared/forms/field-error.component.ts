@@ -16,6 +16,12 @@ export function validationMessage(control: AbstractControl | null | undefined, l
   if (typeof errors['server'] === 'string') {
     return errors['server'];
   }
+  if (errors['niNumber']) {
+    return 'Enter a valid National Insurance number, for example AB 12 34 56 C.';
+  }
+  if (errors['taxCode']) {
+    return 'Enter a valid tax code, for example 1257L, BR, D0 or NT.';
+  }
   if (errors['required']) {
     return `${label} is required.`;
   }

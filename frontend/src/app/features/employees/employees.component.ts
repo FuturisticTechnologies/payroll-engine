@@ -1,7 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 
-import { ApiService, Employee } from '../../core/services/api.service';
+import { ApiService, CatalogItem, Employee } from '../../core/services/api.service';
+import { AuthService } from '../../core/services/auth.service';
 import { toErrorMessage } from '../../core/errors/api-error';
 import {
   EmptyStateComponent,
@@ -9,6 +10,7 @@ import {
   LoadingStateComponent,
 } from '../../shared/states';
 import { CatalogLabelPipe, UkDatePipe } from '../../shared/pipes';
+import { EmployeeFormComponent } from './employee-form.component';
 
 @Component({
   selector: 'pf-employees',
@@ -20,16 +22,42 @@ import { CatalogLabelPipe, UkDatePipe } from '../../shared/pipes';
     EmptyStateComponent,
     CatalogLabelPipe,
     UkDatePipe,
+    EmployeeFormComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="pf-page">
-      <header>
-        <h1>Employees</h1>
-        <p class="pf-muted">
-          Milestone 2 employee structure with tenant scope, employee number and NI category.
-        </p>
+      <header class="pf-page__header">
+        <div>
+          <h1>Employees</h1>
+          <p class="pf-muted">Employees on this tenant, with tax code and NI category.</p>
+        </div>
+        @if (canCreate() && !showForm()) {
+          <button type="button" class="pf-primary" (click)="openForm()">Add employee</button>
+        }
       </header>
+
+      @if (notice()) {
+        <p class="pf-notice" role="status">{{ notice() }}</p>
+      }
+
+      @if (showForm()) {
+        @if (niCategories(); as categories) {
+          <pf-employee-form
+            [niCategories]="categories"
+            (created)="onCreated($event)"
+            (cancelled)="closeForm()"
+          />
+        } @else if (frameworkError()) {
+          <pf-error-state
+            title="Could not load the NI categories"
+            [message]="frameworkError()!"
+            (retry)="loadCategories()"
+          />
+        } @else {
+          <pf-loading-state message="Loading form…" />
+        }
+      }
 
       @if (loading()) {
         <pf-loading-state message="Loading employees…" />
@@ -37,7 +65,11 @@ import { CatalogLabelPipe, UkDatePipe } from '../../shared/pipes';
         <pf-error-state title="Could not load employees" [message]="error()!" (retry)="load()" />
       } @else if (employees().length === 0) {
         <pf-empty-state title="No employees yet">
-          Employees added to this tenant will appear here.
+          @if (canCreate()) {
+            Add your first employee to get started.
+          } @else {
+            Employees added to this tenant will appear here.
+          }
         </pf-empty-state>
       } @else {
         <div class="pf-table-wrap">
@@ -81,6 +113,28 @@ import { CatalogLabelPipe, UkDatePipe } from '../../shared/pipes';
 
       h1 {
         margin: 0 0 4px;
+      }
+
+      .pf-page__header {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        align-items: flex-start;
+      }
+
+      .pf-primary {
+        border: 0;
+        border-radius: var(--pf-radius);
+        background: var(--pf-color-primary);
+        color: #fff;
+        padding: 10px 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .pf-notice {
+        margin: 16px 0 0;
+        color: #08745f;
       }
 
       .pf-muted {
@@ -128,13 +182,50 @@ import { CatalogLabelPipe, UkDatePipe } from '../../shared/pipes';
 })
 export class EmployeesComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
 
   readonly employees = signal<Employee[]>([]);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+  readonly showForm = signal(false);
+  readonly notice = signal<string | null>(null);
+  /** NI categories from the framework catalogue; null until loaded. */
+  readonly niCategories = signal<CatalogItem[] | null>(null);
+  readonly frameworkError = signal<string | null>(null);
 
   ngOnInit(): void {
     this.load();
+  }
+
+  canCreate(): boolean {
+    return this.auth.can('employees:write');
+  }
+
+  openForm(): void {
+    this.notice.set(null);
+    this.showForm.set(true);
+    if (this.niCategories() === null) {
+      this.loadCategories();
+    }
+  }
+
+  closeForm(): void {
+    this.showForm.set(false);
+  }
+
+  loadCategories(): void {
+    this.frameworkError.set(null);
+    this.api.framework().subscribe({
+      next: (framework) => this.niCategories.set(framework.ni_categories),
+      error: (err) =>
+        this.frameworkError.set(toErrorMessage(err, 'Could not load the NI categories')),
+    });
+  }
+
+  onCreated(employee: Employee): void {
+    this.employees.update((list) => [employee, ...list]);
+    this.showForm.set(false);
+    this.notice.set(`${employee.first_name} ${employee.last_name} was added.`);
   }
 
   load(): void {
