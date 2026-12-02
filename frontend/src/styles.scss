@@ -50,3 +50,41 @@ a {
 button {
   font-family: inherit;
 }
+
+/* Accessibility ------------------------------------------------------------ */
+
+:focus-visible {
+  outline: 2px solid var(--pf-color-primary);
+  outline-offset: 2px;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--pf-color-primary);
+  outline-offset: 0;
+  border-color: var(--pf-color-primary);
+}
+
+input[aria-invalid="true"],
+select[aria-invalid="true"] {
+  border-color: var(--pf-color-danger) !important;
+}
+
+/* Visible to assistive technology only (live regions). */
+.pf-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.pf-required {
+  color: var(--pf-color-danger);
+  margin-left: 2px;
+}
