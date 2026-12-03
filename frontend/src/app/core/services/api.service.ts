@@ -1,8 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, catchError, from, map, switchMap, throwError } from 'rxjs';
 
 import { apiUrl } from '../api/api-url';
+import { filenameFromDisposition, readBlobError } from '../api/blob-error';
 
 export interface HealthStatus {
   status: string;
@@ -246,6 +247,52 @@ export interface PayRun extends PayRunSummary {
   ledger_entries: PayrollLedgerEntry[];
 }
 
+/** Stored and recomputed totals for a run. */
+export interface RunTotals {
+  employee_count: number;
+  gross_pay: string;
+  total_deductions: string;
+  net_pay: string;
+  employer_cost: string;
+}
+
+/** A metric where the stored total differs from the sum of the run's lines. */
+export interface ReconciliationDisagreement {
+  metric: string;
+  stored: string;
+  derived: string;
+  difference: string;
+}
+
+/** Movement of one metric against the previous comparable period. */
+export interface ReconciliationVariance {
+  metric: string;
+  current: string;
+  previous: string | null;
+  movement: string | null;
+  movement_pct: string | null;
+  threshold_pct: string;
+  breaches_threshold: boolean;
+}
+
+export interface ReconciliationReport {
+  pay_run_id: string;
+  pay_period: string;
+  payment_date: string;
+  currency: string;
+  calculation_version: string;
+  ledger_entry_hash: string | null;
+  /** False when a stored total disagrees with the sum of its lines; the CSV is then refused. */
+  ties_back: boolean;
+  stored: RunTotals;
+  derived: RunTotals;
+  disagreements: ReconciliationDisagreement[];
+  variances: ReconciliationVariance[];
+  /** Metrics whose movement met or exceeded the threshold. */
+  breaches: string[];
+  metrics: string[];
+}
+
 /** Optional `limit` query parameter (the API defaults to 100 and caps at 500). */
 function pageParams(limit?: number, offset?: number): Record<string, string> {
   const params: Record<string, string> = {};
@@ -294,6 +341,35 @@ export class ApiService {
 
   getPayRun(id: string): Observable<PayRun> {
     return this.http.get<PayRun>(apiUrl(`pay-runs/${id}`));
+  }
+
+  getReconciliation(id: string, thresholdPct?: string): Observable<ReconciliationReport> {
+    return this.http.get<ReconciliationReport>(apiUrl(`pay-runs/${encodeURIComponent(id)}/reconciliation`), {
+      params: thresholdPct === undefined ? {} : { variance_threshold_pct: thresholdPct },
+    });
+  }
+
+  /**
+   * Downloads the reconciliation CSV through HttpClient so the request is
+   * authenticated. The API refuses it (409) when the totals do not tie back.
+   */
+  downloadReconciliationCsv(
+    id: string,
+    thresholdPct: string,
+  ): Observable<{ blob: Blob; filename: string | null }> {
+    return this.http
+      .get(apiUrl(`pay-runs/${encodeURIComponent(id)}/reconciliation`), {
+        params: { format: 'csv', variance_threshold_pct: thresholdPct },
+        responseType: 'blob',
+        observe: 'response',
+      })
+      .pipe(
+        map((response) => ({
+          blob: response.body as Blob,
+          filename: filenameFromDisposition(response.headers.get('Content-Disposition')),
+        })),
+        catchError((err: unknown) => from(readBlobError(err)).pipe(switchMap((e) => throwError(() => e)))),
+      );
   }
 
   getEmployee(id: string): Observable<Employee> {

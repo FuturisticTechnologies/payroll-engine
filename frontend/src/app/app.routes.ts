@@ -70,6 +70,16 @@ export const appRoutes: Routes = [
       import('./features/pay-runs/pay-run-detail.component').then((m) => m.PayRunDetailComponent),
   },
   {
+    path: 'pay-runs/:id/reconciliation',
+    title: 'Pay run reconciliation',
+    canActivate: [permissionGuard],
+    data: { permission: 'payroll:read' },
+    loadComponent: () =>
+      import('./features/pay-runs/pay-run-reconciliation.component').then(
+        (m) => m.PayRunReconciliationComponent,
+      ),
+  },
+  {
     path: 'health',
     title: 'System health',
     loadComponent: () =>
