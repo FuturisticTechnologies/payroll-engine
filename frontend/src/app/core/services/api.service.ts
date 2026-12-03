@@ -179,7 +179,19 @@ export interface PayrollLineItem {
   amount: string;
   taxable: boolean;
   pensionable: boolean;
+  /** The stored source value (`contract`, `manual` or `engine`). */
   source: string;
+  /** Where the item came from: `contract`, `manual_adjustment`, `engine` or `unknown`. */
+  origin: string;
+}
+
+/** How one figure on a pay line is made up from line items. */
+export interface FigureTrace {
+  /** `base_salary`, `additional_earnings`, `gross_pay`, `total_deductions` or `net_pay`. */
+  figure: string;
+  amount: string;
+  item_ids: string[];
+  item_codes: string[];
 }
 
 export interface PayRunLine {
@@ -195,6 +207,9 @@ export interface PayRunLine {
   net_pay: string;
   currency: string;
   items: PayrollLineItem[];
+  evidence: FigureTrace[];
+  /** False when a figure has no evidence or the totals do not add up. */
+  reconciled: boolean;
 }
 
 export interface PayrollLedgerEntry {
