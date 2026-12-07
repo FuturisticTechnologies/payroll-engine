@@ -80,6 +80,14 @@ export const appRoutes: Routes = [
       ),
   },
   {
+    path: 'payslips',
+    title: 'My payslips',
+    canActivate: [permissionGuard],
+    data: { permission: 'payslips:read' },
+    loadComponent: () =>
+      import('./features/payslips/payslips.component').then((m) => m.PayslipsComponent),
+  },
+  {
     path: 'health',
     title: 'System health',
     loadComponent: () =>

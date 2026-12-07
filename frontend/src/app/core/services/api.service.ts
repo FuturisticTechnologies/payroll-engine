@@ -275,6 +275,35 @@ export interface ReconciliationVariance {
   breaches_threshold: boolean;
 }
 
+/**
+ * One payment's payslip, newest first from `GET /api/v1/me/payslips`.
+ * Amounts are decimal strings so they stay exact against the committed run.
+ */
+export interface PayslipSummary {
+  id: string;
+  pay_run_id: string;
+  payment_date: string;
+  period_start: string;
+  period_end: string;
+  period_label: string;
+  gross_pay: string;
+  net_pay: string;
+  currency: string;
+}
+
+/**
+ * Full payslip for one payment. Figures are those committed on the pay run;
+ * the API returns only the signed-in worker's own slip.
+ */
+export interface Payslip extends PayslipSummary {
+  employee_name: string;
+  employee_number: string;
+  income_tax: string;
+  employee_ni: string;
+  other_deductions: PayslipDeduction[];
+  total_deductions: string;
+}
+
 export interface ReconciliationReport {
   pay_run_id: string;
   pay_period: string;
@@ -407,5 +436,27 @@ export class ApiService {
     return this.http.post<PayRun>(apiUrl('pay-runs'), payload, {
       headers: { 'Idempotency-Key': idempotencyKey },
     });
+  }
+
+  /** The signed-in worker's payslips, newest payment first. */
+  listMyPayslips(limit?: number, offset?: number): Observable<PayslipSummary[]> {
+    return this.http.get<PayslipSummary[]>(apiUrl('me/payslips'), { params: pageParams(limit, offset) });
+  }
+
+
+  /** Downloads the payslip PDF through HttpClient so the request stays authenticated. */
+  downloadMyPayslipPdf(id: string): Observable<{ blob: Blob; filename: string | null }> {
+    return this.http
+      .get(apiUrl(`me/payslips/${encodeURIComponent(id)}/pdf`), {
+        responseType: 'blob',
+        observe: 'response',
+      })
+      .pipe(
+        map((response) => ({
+          blob: response.body as Blob,
+          filename: filenameFromDisposition(response.headers.get('Content-Disposition')),
+        })),
+        catchError((err: unknown) => from(readBlobError(err)).pipe(switchMap((e) => throwError(() => e)))),
+      );
   }
 }

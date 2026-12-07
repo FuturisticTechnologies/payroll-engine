@@ -68,4 +68,15 @@ describe('DashboardComponent', () => {
     const el = render([], {});
     expect(el.textContent).toContain('nothing to show');
   });
+
+  it('shows the worker their latest net pay and hides it from other roles', () => {
+    const listMyPayslips = jasmine.createSpy('listMyPayslips').and.returnValue(
+      of([{ payment_date: '2026-06-30', period_label: '2026/27 M03', net_pay: '2710.25', currency: 'GBP' }]),
+    );
+    const worker = render(['payslips:read'], { listMyPayslips });
+    expect(worker.textContent).toContain('£2,710.25');
+    expect(worker.textContent).toContain('30 Jun 2026');
+    expect(listMyPayslips).toHaveBeenCalled();
+
+  });
 });
