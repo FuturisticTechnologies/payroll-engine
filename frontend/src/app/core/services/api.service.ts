@@ -443,6 +443,10 @@ export class ApiService {
     return this.http.get<PayslipSummary[]>(apiUrl('me/payslips'), { params: pageParams(limit, offset) });
   }
 
+  /** One of the signed-in worker's payslips. Other employees' slips are not returned. */
+  getMyPayslip(id: string): Observable<Payslip> {
+    return this.http.get<Payslip>(apiUrl(`me/payslips/${encodeURIComponent(id)}`));
+  }
 
   /** Downloads the payslip PDF through HttpClient so the request stays authenticated. */
   downloadMyPayslipPdf(id: string): Observable<{ blob: Blob; filename: string | null }> {
