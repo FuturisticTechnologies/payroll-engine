@@ -14,5 +14,5 @@ Every document targets a specific audience and can be read independently.
 | 04 | [Security & UK GDPR](./04-security-gdpr.md) | Security, compliance, DPO | Controls, data protection, audit |
 | 05 | [HMRC compliance](./05-hmrc-compliance.md) | Payroll SMEs, engineering | PAYE, NI, RTI, statutory payments |
 | 06 | [API design](./06-api-design.md) | Frontend & integrator devs | REST conventions, auth, versioning |
-| 07 | [Deployment & environments](./07-deployment.md) | DevOps, SRE | CI/CD, envs, observability |
+| 07 | [Deployment & environments](./07-deployment.md) | DevOps, SRE | CI/CD, promotion gates, envs, observability, backup and restore |
 | 08 | [Milestone plan](./08-milestone-plan.md) | PM, client | Milestones mapped to the SOW |

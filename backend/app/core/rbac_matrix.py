@@ -120,3 +120,50 @@ def as_table() -> list[dict[str, object]]:
         }
         for grant in matrix.values()
     ]
+
+
+def render_markdown() -> str:
+    """The matrix as a Markdown document for the compliance evidence bundle.
+
+    Generated from the catalog, never edited by hand. The drift test compares the
+    committed copy with this output, so a catalog change without a regenerated
+    document fails CI.
+    """
+    descriptions = {item["code"]: item["description"] for item in SYSTEM_PERMISSIONS}
+    lines = [
+        "# RBAC matrix",
+        "",
+        "Generated from `backend/app/core/payroll_framework.py` by "
+        "`backend/scripts/export_rbac_matrix.py`. Do not edit by hand. Regenerate with "
+        "`make rbac-matrix`.",
+        "",
+        "## Roles",
+        "",
+        "| Role | Name | Read only | Permissions |",
+        "|---|---|---|---|",
+    ]
+    for row in as_table():
+        permissions = ", ".join(f"`{code}`" for code in row["permissions"])  # type: ignore[union-attr]
+        read_only = "yes" if row["read_only"] else "no"
+        lines.append(f"| `{row['role']}` | {row['name']} | {read_only} | {permissions} |")
+
+    lines += [
+        "",
+        "## Permissions",
+        "",
+        "| Permission | Changes state | Description |",
+        "|---|---|---|",
+    ]
+    for code in permission_codes():
+        changes = "yes" if code in WRITE_PERMISSIONS else "no"
+        lines.append(f"| `{code}` | {changes} | {descriptions[code]} |")
+
+    lines += [
+        "",
+        "## Role granting",
+        "",
+        f"Only these roles may grant roles to other users: "
+        f"{', '.join(f'`{code}`' for code in sorted(ROLE_GRANTING_ROLES))}.",
+        "",
+    ]
+    return "\n".join(lines)

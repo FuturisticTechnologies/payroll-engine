@@ -1,6 +1,7 @@
 """Milestone 2 payroll framework reference data."""
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
 DEFAULT_TENANT_ID = UUID("00000000-0000-4000-8000-000000000001")
@@ -16,7 +17,7 @@ DEFAULT_TENANT = {
     "status": "active",
 }
 
-PAY_FREQUENCIES = [
+PAY_FREQUENCIES: list[dict[str, Any]] = [
     {
         "code": "weekly",
         "label": "Weekly",

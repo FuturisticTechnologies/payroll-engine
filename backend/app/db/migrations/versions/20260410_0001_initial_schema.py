@@ -148,7 +148,7 @@ def upgrade() -> None:
         sa.Column("entity_id", sa.String(length=100), nullable=False),
         sa.Column(
             "payload",
-            postgresql.JSONB(astext_type=sa.Text()),
+            postgresql.JSONB(astext_type=sa.Text()),  # type: ignore[no-untyped-call]
             nullable=False,
             server_default=sa.text("'{}'::jsonb"),
         ),

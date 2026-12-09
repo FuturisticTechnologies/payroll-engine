@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import select, text
@@ -14,7 +15,7 @@ from sqlalchemy.ext.asyncio import (
 
 from app.core.config import get_settings
 from app.core.logging import get_logger
-from app.models import Base
+from app.models.base import Base
 from app.models.user import User
 
 settings = get_settings()
@@ -22,7 +23,7 @@ log = get_logger(__name__)
 
 is_sqlite = settings.database_url.startswith("sqlite")
 
-engine_kwargs = {
+engine_kwargs: dict[str, Any] = {
     "echo": settings.app_debug,
     "future": True,
 }
@@ -122,7 +123,7 @@ async def init_local_database() -> None:
             await set_tenant_context(session, DEFAULT_TENANT_ID)
             tenant = await session.get(Tenant, DEFAULT_TENANT_ID)
             if tenant is None:
-                result = await session.execute(
+                result: Any = await session.execute(
                     select(Tenant).where(Tenant.slug == DEFAULT_TENANT["slug"])
                 )
                 tenant = result.scalar_one_or_none()

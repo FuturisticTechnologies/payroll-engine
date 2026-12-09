@@ -6,9 +6,22 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    computed_field,
+    field_validator,
+    model_validator,
+)
 
 from app.core.payroll_framework import PAY_FREQUENCIES, PAY_FREQUENCY_CODES
+from app.core.reconciliation import (
+    METRICS,
+    ReconciliationReport,
+    RunTotals,
+    Variance,
+)
 
 PayrollItemType = Literal["earning", "deduction"]
 
@@ -99,6 +112,16 @@ class PayPeriodRead(BaseModel):
     updated_at: datetime
 
 
+# SNOV-351: every line item names where it came from. The stored `source` values
+# are kept as they are, because the ledger hash covers them. The API maps them to
+# the three origins in the ticket.
+ITEM_ORIGINS: dict[str, str] = {
+    "contract": "contract",
+    "manual": "manual_adjustment",
+    "engine": "engine",
+}
+
+
 class PayrollLineItemRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -110,6 +133,24 @@ class PayrollLineItemRead(BaseModel):
     taxable: bool
     pensionable: bool
     source: str
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def origin(self) -> str:
+        return ITEM_ORIGINS.get(self.source, "unknown")
+
+
+class FigureTrace(BaseModel):
+    """How one figure on a line is made up from line items.
+
+    ``item_ids`` is never empty for a figure the engine reports. A figure with
+    no evidence fails reconciliation, so the trace shows it.
+    """
+
+    figure: str
+    amount: Decimal
+    item_ids: list[UUID] = Field(default_factory=list)
+    item_codes: list[str] = Field(default_factory=list)
 
 
 class PayrollRunLineRead(BaseModel):
@@ -127,6 +168,8 @@ class PayrollRunLineRead(BaseModel):
     net_pay: Decimal
     currency: str
     items: list[PayrollLineItemRead] = Field(default_factory=list)
+    evidence: list[FigureTrace] = Field(default_factory=list)
+    reconciled: bool = False
 
 
 class PayrollLedgerEntryRead(BaseModel):
@@ -165,3 +208,97 @@ class PayRunRead(PayRunSummaryRead):
     pay_period: PayPeriodRead
     lines: list[PayrollRunLineRead]
     ledger_entries: list[PayrollLedgerEntryRead]
+
+
+# --- SNOV-357: pay run reconciliation report ---------------------------------
+
+class RunTotalsRead(BaseModel):
+    employee_count: int
+    gross_pay: Decimal
+    total_deductions: Decimal
+    net_pay: Decimal
+    employer_cost: Decimal
+
+    @classmethod
+    def from_totals(cls, totals: RunTotals) -> RunTotalsRead:
+        return cls(
+            employee_count=totals.employee_count,
+            gross_pay=totals.gross_pay,
+            total_deductions=totals.total_deductions,
+            net_pay=totals.net_pay,
+            employer_cost=totals.employer_cost,
+        )
+
+
+class DisagreementRead(BaseModel):
+    metric: str
+    stored: Decimal
+    derived: Decimal
+    difference: Decimal
+
+
+class VarianceRead(BaseModel):
+    metric: str
+    current: Decimal
+    previous: Decimal | None
+    movement: Decimal | None
+    movement_pct: Decimal | None
+    threshold_pct: Decimal
+    breaches_threshold: bool
+
+    @classmethod
+    def from_variance(cls, variance: Variance) -> VarianceRead:
+        return cls(
+            metric=variance.metric,
+            current=variance.current,
+            previous=variance.previous,
+            movement=variance.movement,
+            movement_pct=variance.movement_pct,
+            threshold_pct=variance.threshold_pct,
+            breaches_threshold=variance.breaches_threshold,
+        )
+
+
+class ReconciliationRead(BaseModel):
+    pay_run_id: UUID
+    pay_period: str
+    payment_date: str
+    currency: str
+    calculation_version: str
+    ledger_entry_hash: str | None
+    ties_back: bool = Field(
+        description="False when a stored total disagrees with the sum of its lines.",
+    )
+    stored: RunTotalsRead
+    derived: RunTotalsRead
+    disagreements: list[DisagreementRead]
+    variances: list[VarianceRead]
+    breaches: list[str] = Field(
+        description="Metric names whose movement met or exceeded the threshold.",
+    )
+    metrics: list[str] = Field(default_factory=lambda: list(METRICS))
+
+    @classmethod
+    def from_report(cls, report: ReconciliationReport) -> ReconciliationRead:
+        return cls(
+            pay_run_id=UUID(report.pay_run_id),
+            pay_period=report.pay_period,
+            payment_date=report.payment_date,
+            currency=report.currency,
+            calculation_version=report.calculation_version,
+            ledger_entry_hash=report.ledger_entry_hash,
+            ties_back=report.ties_back,
+            stored=RunTotalsRead.from_totals(report.stored),
+            derived=RunTotalsRead.from_totals(report.derived),
+            disagreements=[
+                DisagreementRead(
+                    metric=d.metric,
+                    stored=d.stored,
+                    derived=d.derived,
+                    difference=d.difference,
+                )
+                for d in report.disagreements
+            ],
+            variances=[VarianceRead.from_variance(v) for v in report.variances],
+            breaches=[v.metric for v in report.breaches],
+        )

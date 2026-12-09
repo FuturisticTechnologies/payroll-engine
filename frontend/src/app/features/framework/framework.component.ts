@@ -2,11 +2,22 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 
 import { ApiService, PayrollFramework, Tenant } from '../../core/services/api.service';
+import { toErrorMessage } from '../../core/errors/api-error';
+import { AuthService } from '../../core/services/auth.service';
+import { CatalogLabelPipe } from '../../shared/pipes';
+import { ErrorStateComponent, LoadingStateComponent } from '../../shared/states';
+import { TenantFormComponent } from './tenant-form.component';
 
 @Component({
   selector: 'pf-framework',
   standalone: true,
-  imports: [CommonModule],
+  imports: [
+    CommonModule,
+    CatalogLabelPipe,
+    ErrorStateComponent,
+    LoadingStateComponent,
+    TenantFormComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="pf-page">
@@ -17,21 +28,29 @@ import { ApiService, PayrollFramework, Tenant } from '../../core/services/api.se
         </div>
       </header>
 
-      @if (error()) {
-        <div class="pf-panel pf-panel--error">
-          <strong>Framework unavailable</strong>
-          <p>{{ error() }}</p>
-        </div>
-      } @else if (!framework()) {
-        <p class="pf-muted">Loading...</p>
-      } @else {
-        @if (tenants().length > 0) {
+      @if (auth.can('tenants:manage')) {
+        <section aria-label="Employer tenants">
+          @if (tenantsError()) {
+            <pf-error-state
+              title="Could not load tenants"
+              [message]="tenantsError()!"
+              (retry)="loadTenants()"
+            />
+          } @else if (tenantsLoading()) {
+            <pf-loading-state message="Loading tenants…" />
+          }
+
+          @if (framework(); as fw) {
+            <pf-tenant-form [payFrequencies]="fw.pay_frequencies" (created)="onTenantCreated($event)" />
+          }
+
+          @if (tenants().length > 0) {
           <div class="pf-panel">
             <h2>Employer tenants</h2>
             <div class="pf-tenant-grid">
               @for (tenant of tenants(); track tenant.id) {
                 <article class="pf-tenant">
-                  <span class="pf-status">{{ tenant.status }}</span>
+                  <span class="pf-status">{{ tenant.status | catalogLabel }}</span>
                   <strong>{{ tenant.name }}</strong>
                   <small>{{ tenant.slug }}</small>
                   <dl>
@@ -40,14 +59,25 @@ import { ApiService, PayrollFramework, Tenant } from '../../core/services/api.se
                     <dt>Accounts office</dt>
                     <dd>{{ tenant.accounts_office_reference ?? 'Pending' }}</dd>
                     <dt>Frequency</dt>
-                    <dd>{{ tenant.default_pay_frequency }}</dd>
+                    <dd>{{ tenant.default_pay_frequency | catalogLabel: framework()?.pay_frequencies }}</dd>
                   </dl>
                 </article>
               }
             </div>
           </div>
-        }
+          }
+        </section>
+      }
 
+      @if (frameworkError()) {
+        <pf-error-state
+          title="Payroll framework unavailable"
+          [message]="frameworkError()!"
+          (retry)="loadFramework()"
+        />
+      } @else if (!framework()) {
+        <pf-loading-state message="Loading payroll framework…" />
+      } @else {
         <div class="pf-framework-grid">
           <article class="pf-panel">
             <h2>Pay frequencies</h2>
@@ -138,11 +168,6 @@ import { ApiService, PayrollFramework, Tenant } from '../../core/services/api.se
         border-radius: var(--pf-radius);
         padding: 18px 20px;
         box-shadow: var(--pf-shadow);
-      }
-
-      .pf-panel--error {
-        border-left: 4px solid var(--pf-color-danger);
-        color: var(--pf-color-danger);
       }
 
       .pf-framework-grid {
@@ -278,20 +303,47 @@ import { ApiService, PayrollFramework, Tenant } from '../../core/services/api.se
 })
 export class FrameworkComponent implements OnInit {
   private readonly api = inject(ApiService);
+  protected readonly auth = inject(AuthService);
 
   readonly tenants = signal<Tenant[]>([]);
+  readonly tenantsLoading = signal(false);
+  readonly tenantsError = signal<string | null>(null);
   readonly framework = signal<PayrollFramework | null>(null);
-  readonly error = signal<string | null>(null);
+  readonly frameworkError = signal<string | null>(null);
 
   ngOnInit(): void {
-    this.api.listTenants().subscribe({
-      next: (tenants) => this.tenants.set(tenants),
-      error: (err) => this.error.set(err?.message ?? 'Unknown tenant error'),
-    });
+    this.loadFramework();
+    // Tenant data needs tenants:manage; without it the catalogue still shows.
+    if (this.auth.can('tenants:manage')) {
+      this.loadTenants();
+    }
+  }
 
+  loadFramework(): void {
+    this.frameworkError.set(null);
     this.api.framework().subscribe({
       next: (framework) => this.framework.set(framework),
-      error: (err) => this.error.set(err?.message ?? 'Unknown framework error'),
+      error: (err) =>
+        this.frameworkError.set(toErrorMessage(err, 'Could not load the payroll framework')),
     });
+  }
+
+  loadTenants(): void {
+    this.tenantsLoading.set(true);
+    this.tenantsError.set(null);
+    this.api.listTenants().subscribe({
+      next: (tenants) => {
+        this.tenants.set(tenants);
+        this.tenantsLoading.set(false);
+      },
+      error: (err) => {
+        this.tenantsError.set(toErrorMessage(err, 'Could not load tenants'));
+        this.tenantsLoading.set(false);
+      },
+    });
+  }
+
+  onTenantCreated(tenant: Tenant): void {
+    this.tenants.update((list) => [tenant, ...list]);
   }
 }

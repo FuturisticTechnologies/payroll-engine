@@ -3,30 +3,28 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 
+import { apiPathOf, isPublicApiPath } from '../api/api-url';
 import { AuthService } from '../services/auth.service';
 
-const PROTECTED_API_PATHS = [
-  '/tenants',
-  '/employees',
-  '/employment-contracts',
-  '/pay-runs',
-  '/framework',
-];
+function redirectToLogin(auth: AuthService, router: Router): void {
+  auth.expireSession();
+  const returnUrl = router.url.startsWith('/login') ? undefined : router.url;
+  void router.navigate(['/login'], { queryParams: returnUrl ? { returnUrl } : {} });
+}
 
+/** Authenticates every request to the API base except the public endpoints. */
 export const authTokenInterceptor: HttpInterceptorFn = (req, next) => {
-  const auth = inject(AuthService);
-  const router = inject(Router);
-  const token = auth.token();
-  const isAuthEndpoint = req.url.includes('/auth/login') || req.url.includes('/auth/csrf');
-  const isProtectedApi = PROTECTED_API_PATHS.some((path) => req.url.includes(path));
-
-  if (isAuthEndpoint || !isProtectedApi) {
+  const apiPath = apiPathOf(req.url);
+  if (apiPath === null || isPublicApiPath(apiPath)) {
     return next(req);
   }
 
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  const token = auth.token();
+
   if (!token) {
-    auth.logout();
-    void router.navigateByUrl('/login');
+    redirectToLogin(auth, router);
     return throwError(
       () =>
         new HttpErrorResponse({
@@ -48,8 +46,7 @@ export const authTokenInterceptor: HttpInterceptorFn = (req, next) => {
   return next(req.clone({ setHeaders: headers })).pipe(
     catchError((error: unknown) => {
       if (error instanceof HttpErrorResponse && error.status === 401) {
-        auth.logout();
-        void router.navigateByUrl('/login');
+        redirectToLogin(auth, router);
       }
       return throwError(() => error);
     }),
