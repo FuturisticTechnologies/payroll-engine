@@ -291,6 +291,13 @@ export interface PayslipSummary {
   currency: string;
 }
 
+/** A single deduction on a payslip (income tax, employee NI, or anything else). */
+export interface PayslipDeduction {
+  code: string;
+  description: string;
+  amount: string;
+}
+
 /**
  * Full payslip for one payment. Figures are those committed on the pay run;
  * the API returns only the signed-in worker's own slip.
