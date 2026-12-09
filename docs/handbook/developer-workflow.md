@@ -26,7 +26,9 @@ five-minute round trip into a five-second one.
 | Backend lint | `ruff check app tests` | **Yes** | From `backend/` |
 | Backend types | `mypy app` | Not in M1 | Strict gate from M2 onward |
 | Backend tests | `pytest` | **Yes** | Needs a database from M2 |
+| M2 regression pack | `pytest` on the M2 isolation, RBAC and idempotency files | **Yes** | Cross-tenant DB checks run on Postgres only. `make m2-check` (SNOV-345) |
 | Migrations apply | `alembic upgrade head` | **Yes** | Run against a clean database |
+| Migration round trip | `alembic downgrade base` then `alembic upgrade head` | **Yes** | `make migrate-roundtrip`; SNOV-324 |
 | Frontend lint | `npm run lint` | **Yes** | |
 | Frontend tests | `npm test` | **Yes** | Headless Chrome |
 | Dependency scan | `ci-security.yml` | No | Report-only until M12 |

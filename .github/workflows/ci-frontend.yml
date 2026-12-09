@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   lint-and-build:
-    name: Install, test, production build
+    name: Lint, test, production build
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -42,9 +42,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Lint
+        run: npm run lint
+
       - name: Unit tests (headless)
-        run: npm test -- --watch=false --browsers=ChromeHeadless || true
-        # Non-blocking until Chrome is preinstalled on the runner in M2.
+        run: npm run test:ci
 
       - name: Production build
         run: npm run build -- --configuration production

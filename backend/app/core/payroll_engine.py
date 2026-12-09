@@ -22,7 +22,7 @@ from app.models.payroll import (
     PayrollRun,
     PayrollRunLine,
 )
-from app.schemas.payroll import PayrollAdjustmentCreate, PayRunCreate
+from app.schemas.payroll import FigureTrace, PayrollAdjustmentCreate, PayRunCreate
 
 CALCULATION_VERSION = "m3-basic-v1"
 MONEY = Decimal("0.01")
@@ -209,7 +209,10 @@ async def _eligible_employee_contracts(
         stmt = stmt.where(Employee.id.in_(payload.employee_ids))
 
     result = await db.execute(stmt)
-    return list(result.all())
+    rows: list[tuple[Employee, EmploymentContract]] = [
+        (row[0], row[1]) for row in result.all()
+    ]
+    return rows
 
 
 def _adjustments_by_employee(
@@ -313,7 +316,113 @@ def _calculate_employee_line(
                 source="manual",
             )
         )
+
+    # SNOV-351: every figure must trace to at least one item. A zero figure has
+    # no adjustments, so the engine records it explicitly. Classification uses
+    # `source`, not `code`, because a manual adjustment may use any code.
+    if not any(item.item_type == "earning" and item.source != "contract" for item in items):
+        items.append(
+            _engine_nil_item(tenant_id, pay_run_id, employee.id, "earning", "NIL_EARNINGS")
+        )
+    if not any(item.item_type == "deduction" for item in items):
+        items.append(
+            _engine_nil_item(tenant_id, pay_run_id, employee.id, "deduction", "NIL_DEDUCTIONS")
+        )
+
+    _assert_reconciles(line, items)
     return line, items
+
+
+def _engine_nil_item(
+    tenant_id: UUID,
+    pay_run_id: UUID,
+    employee_id: UUID,
+    item_type: str,
+    code: str,
+) -> PayrollLineItem:
+    return PayrollLineItem(
+        tenant_id=tenant_id,
+        pay_run_id=pay_run_id,
+        pay_run_line_id=pay_run_id,
+        employee_id=employee_id,
+        item_type=item_type,
+        code=code,
+        description="No amount for this category",
+        amount=Decimal("0.00"),
+        taxable=False,
+        pensionable=False,
+        source="engine",
+    )
+
+
+def _figure_sums(items: list[PayrollLineItem]) -> dict[str, Decimal]:
+    """The four totals a line must reconcile to, recomputed from its items alone."""
+    earnings = sum(
+        (item.amount for item in items if item.item_type == "earning"), Decimal("0.00")
+    )
+    deductions = sum(
+        (item.amount for item in items if item.item_type == "deduction"), Decimal("0.00")
+    )
+    return {"gross": earnings, "deductions": deductions}
+
+
+def _assert_reconciles(line: PayrollRunLine, items: list[PayrollLineItem]) -> None:
+    """Refuse to persist a line whose figures are not the sum of its items.
+
+    A ValueError here rolls back the whole pay run, which is the intent. A line
+    that does not reconcile must never reach the ledger.
+    """
+    sums = _figure_sums(items)
+    if (
+        sums["gross"] != line.gross_pay
+        or sums["deductions"] != line.total_deductions
+        or line.gross_pay - line.total_deductions != line.net_pay
+    ):
+        raise ValueError(
+            f"Pay run line for employee {line.employee_number} does not reconcile "
+            "to its line items"
+        )
+
+
+def build_line_evidence(
+    line: PayrollRunLine,
+    items: list[PayrollLineItem],
+) -> tuple[list[FigureTrace], bool]:
+    """Trace each figure on a stored line to the items that produce it.
+
+    Returns the traces and whether every figure has evidence and the totals
+    reconcile. Items are read from the database, so their ids are set.
+    """
+    def trace(figure: str, amount: Decimal, selected: list[PayrollLineItem]) -> FigureTrace:
+        return FigureTrace(
+            figure=figure,
+            amount=amount,
+            item_ids=[item.id for item in selected],
+            item_codes=[item.code for item in selected],
+        )
+
+    base = [i for i in items if i.item_type == "earning" and i.source == "contract"]
+    additional = [i for i in items if i.item_type == "earning" and i.source != "contract"]
+    earnings = [i for i in items if i.item_type == "earning"]
+    deductions = [i for i in items if i.item_type == "deduction"]
+    everything = [*earnings, *deductions]
+
+    traces = [
+        trace("base_salary", line.base_salary, base),
+        trace("additional_earnings", line.additional_earnings, additional),
+        trace("gross_pay", line.gross_pay, earnings),
+        trace("total_deductions", line.total_deductions, deductions),
+        trace("net_pay", line.net_pay, everything),
+    ]
+
+    every_figure_traced = all(trace_.item_ids for trace_ in traces)
+    sums = _figure_sums(items)
+    totals_reconcile = (
+        sums["gross"] == line.gross_pay
+        and sums["deductions"] == line.total_deductions
+        and line.gross_pay - line.total_deductions == line.net_pay
+    )
+    return traces, every_figure_traced and totals_reconcile
 
 
 async def _append_ledger_entry(
