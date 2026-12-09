@@ -310,6 +310,7 @@ export class DashboardComponent implements OnInit {
   readonly latestRun = signal<Remote<PayRunSummary | null>>({ state: 'loading' });
   readonly employees = signal<Remote<Employee[]>>({ state: 'loading' });
   readonly tenants = signal<Remote<Tenant[]>>({ state: 'loading' });
+  readonly payslips = signal<Remote<PayslipSummary[]>>({ state: 'loading' });
   readonly framework = signal<PayrollFramework | null>(null);
   readonly frameworkError = signal<string | null>(null);
 
@@ -323,6 +324,9 @@ export class DashboardComponent implements OnInit {
     }
     if (this.auth.can('tenants:manage')) {
       this.loadTenants();
+    }
+    if (this.auth.can('payslips:read')) {
+      this.loadPayslips();
     }
   }
 

@@ -78,5 +78,10 @@ describe('DashboardComponent', () => {
     expect(worker.textContent).toContain('30 Jun 2026');
     expect(listMyPayslips).toHaveBeenCalled();
 
+    TestBed.resetTestingModule();
+    const hidden = jasmine.createSpy('listMyPayslips');
+    const other = render(['payroll:read'], { listPayRuns: () => of([]), listMyPayslips: hidden });
+    expect(other.textContent).not.toContain('My payslips');
+    expect(hidden).not.toHaveBeenCalled();
   });
 });
