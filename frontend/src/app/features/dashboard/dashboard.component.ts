@@ -331,7 +331,7 @@ export class DashboardComponent implements OnInit {
   }
 
   hasAnyWidget(): boolean {
-    return this.auth.canAny(['payroll:read', 'employees:read', 'tenants:manage']);
+    return this.auth.canAny(['payroll:read', 'employees:read', 'tenants:manage', 'payslips:read']);
   }
 
   loadLatestRun(): void {
@@ -344,6 +344,15 @@ export class DashboardComponent implements OnInit {
 
   loadTenants(): void {
     this.load(this.api.listTenants(), this.tenants, 'Could not load tenants', (t) => t);
+  }
+
+  loadPayslips(): void {
+    this.load(this.api.listMyPayslips(1), this.payslips, 'Could not load payslips', (slips) => slips);
+  }
+
+  latestPayslip(): PayslipSummary | null {
+    const value = this.payslips();
+    return value.state === 'ready' ? (value.data[0] ?? null) : null;
   }
 
   loadFramework(): void {
