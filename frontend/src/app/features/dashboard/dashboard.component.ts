@@ -9,6 +9,7 @@ import {
   Employee,
   PayRunSummary,
   PayrollFramework,
+  PayslipSummary,
   Tenant,
 } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -147,6 +148,35 @@ const EMPLOYEE_COUNT_LIMIT = 500;
           </article>
         }
 
+        @if (auth.can('payslips:read')) {
+          <article class="pf-card pf-card--accent" aria-labelledby="w-payslips">
+            <h2 id="w-payslips">My payslips</h2>
+            @switch (payslips().state) {
+              @case ('loading') {
+                <pf-loading-state message="Loading your payslips…" />
+              }
+              @case ('error') {
+                <pf-error-state
+                  title="Could not load your payslips"
+                  [message]="errorOf(payslips())"
+                  (retry)="loadPayslips()"
+                />
+              }
+              @default {
+                @if (latestPayslip(); as slip) {
+                  <p class="pf-card__headline">{{ slip.net_pay | ukCurrency: slip.currency }}</p>
+                  <p class="pf-muted">
+                    Net pay · {{ slip.payment_date | ukDate }} · {{ slip.period_label }}
+                  </p>
+                } @else {
+                  <p class="pf-muted">No payslips yet. They appear here after you are paid.</p>
+                }
+                <a class="pf-link" routerLink="/payslips">View my payslips</a>
+              }
+            }
+          </article>
+        }
+
         @if (auth.can('tenants:manage')) {
           <article class="pf-card" aria-labelledby="w-tenants">
             <h2 id="w-tenants">Tenants</h2>
@@ -280,6 +310,7 @@ export class DashboardComponent implements OnInit {
   readonly latestRun = signal<Remote<PayRunSummary | null>>({ state: 'loading' });
   readonly employees = signal<Remote<Employee[]>>({ state: 'loading' });
   readonly tenants = signal<Remote<Tenant[]>>({ state: 'loading' });
+  readonly payslips = signal<Remote<PayslipSummary[]>>({ state: 'loading' });
   readonly framework = signal<PayrollFramework | null>(null);
   readonly frameworkError = signal<string | null>(null);
 
@@ -294,10 +325,13 @@ export class DashboardComponent implements OnInit {
     if (this.auth.can('tenants:manage')) {
       this.loadTenants();
     }
+    if (this.auth.can('payslips:read')) {
+      this.loadPayslips();
+    }
   }
 
   hasAnyWidget(): boolean {
-    return this.auth.canAny(['payroll:read', 'employees:read', 'tenants:manage']);
+    return this.auth.canAny(['payroll:read', 'employees:read', 'tenants:manage', 'payslips:read']);
   }
 
   loadLatestRun(): void {
@@ -310,6 +344,15 @@ export class DashboardComponent implements OnInit {
 
   loadTenants(): void {
     this.load(this.api.listTenants(), this.tenants, 'Could not load tenants', (t) => t);
+  }
+
+  loadPayslips(): void {
+    this.load(this.api.listMyPayslips(1), this.payslips, 'Could not load payslips', (slips) => slips);
+  }
+
+  latestPayslip(): PayslipSummary | null {
+    const value = this.payslips();
+    return value.state === 'ready' ? (value.data[0] ?? null) : null;
   }
 
   loadFramework(): void {
