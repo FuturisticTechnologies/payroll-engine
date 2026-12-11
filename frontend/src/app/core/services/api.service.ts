@@ -450,6 +450,12 @@ export class ApiService {
     return this.http.get<PayslipSummary[]>(apiUrl('me/payslips'), { params: pageParams(limit, offset) });
   }
 
+
+  /** The signed-in worker's pay history. */
+  getPayHistory(): Observable<PayslipSummary[]> {
+    return this.http.get<PayslipSummary[]>(apiUrl('me/pay-history'));
+  }
+
   /** One of the signed-in worker's payslips. Other employees' slips are not returned. */
   getMyPayslip(id: string): Observable<Payslip> {
     return this.http.get<Payslip>(apiUrl(`me/payslips/${encodeURIComponent(id)}`));
