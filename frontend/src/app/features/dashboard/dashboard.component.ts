@@ -172,6 +172,14 @@ const EMPLOYEE_COUNT_LIMIT = 500;
                   <p class="pf-muted">No payslips yet. They appear here after you are paid.</p>
                 }
                 <a class="pf-link" routerLink="/payslips">View my payslips</a>
+                <div class="pf-card__actions">
+                  <div class="pf-card__actions">
+                  <a class="pf-link" routerLink="/payslips">View my payslips</a>
+                  <span class="pf-divider"> | </span>
+                  <a class="pf-link" routerLink="/self-service/pay-history">Pay history</a>
+                </div>
+                  <a class="pf-link" routerLink="/self-service/pay-history">Pay history</a>
+                </div>
               }
             }
           </article>
