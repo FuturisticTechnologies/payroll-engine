@@ -69,6 +69,11 @@ import { AuthService } from './core/services/auth.service';
                   Payroll runs
                 </a>
               }
+              @if (auth.can('payslips:read')) {
+                <a routerLink="/payslips" routerLinkActive="pf-nav__item--active" class="pf-nav__item">
+                  My payslips
+                </a>
+              }
             }
             <a routerLink="/health" routerLinkActive="pf-nav__item--active" class="pf-nav__item">
               System health
