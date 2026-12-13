@@ -70,3 +70,6 @@ test: backend-test frontend-test ## Test everything
 
 clean: ## Stop stack and remove volumes
 	docker compose down -v
+
+test-parallel: ## Run backend tests on all cores (use once the serial run passes ~1 minute)
+	cd backend && pytest -n auto --dist loadfile
