@@ -19,6 +19,12 @@ export const appRoutes: Routes = [
       import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
   },
   {
+    path: 'self-service',
+    canActivate: [authGuard],
+    loadChildren: () =>
+      import('./features/self-service/self-service.routes').then((m) => m.SELF_SERVICE_ROUTES),
+  },
+  {
     path: 'access-denied',
     title: 'Access denied',
     canActivate: [authGuard],
