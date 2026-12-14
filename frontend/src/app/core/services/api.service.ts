@@ -460,6 +460,11 @@ export class ApiService {
     return this.http.get<PayslipSummary[]>(apiUrl('me/pay-history'));
   }
 
+  /** Submits a correction request for personal details. */
+  submitPersonalDetailsCorrection(payload: Partial<Employee>): Observable<void> {
+    return this.http.post<void>(apiUrl('me/personal-details/corrections'), payload);
+  }
+
   /** One of the signed-in worker's payslips. Other employees' slips are not returned. */
   getMyPayslip(id: string): Observable<Payslip> {
     return this.http.get<Payslip>(apiUrl(`me/payslips/${encodeURIComponent(id)}`));
